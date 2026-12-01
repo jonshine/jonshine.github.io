@@ -33,6 +33,9 @@
     <link rel="shortcut icon" type="image/x-icon" href="../assets/img/favicons/favicon.ico">
     <link rel="manifest" href="../assets/img/favicons/manifest.json">
     <meta name="theme-color" content="#ffffff">
+    <script>
+      if (/[?&]layout=split/.test(location.search)) document.documentElement.classList.add('cc-layout-split');
+    </script>
 
     <!-- ===============================================--><!--    Stylesheets--><!-- ===============================================-->
     <link href="../vendors/loaders.css/loaders.min.css" rel="stylesheet" type="text/css">
@@ -96,7 +99,7 @@
       </div><!-- ============================================--><!-- End of Preloader ===========================-->
 
       <!-- ============================================--><!-- <section> begin ============================-->
-      <section class="py-0">
+      <section class="py-0 cc-hero-split">
         <div class="container-fluid">
           <div class="row h-100 border-bottom">
             <div class="col-lg-6 px-0 order-lg-2" data-zanim-lg='{"animation":"slide-left","delay":0.4}' data-zanim-trigger="scroll">
@@ -115,12 +118,37 @@
                     <p class="text-body-highlight fs-9 mt-3 mt-md-5" data-zanim-xs='{"delay":0.3}'>Opera, symphony, theater, dance and jazz I'm keeping an eye on. Good excuses for a date night or a night out with friends.</p>
                   </div>
                   <div class="overflow-hidden">
-                    <p class="cc-stats text-uppercase ls fs-10 text-body-secondary mb-0" id="cc-stats" data-zanim-xs='{"delay":0.4}'></p>
+                    <p class="cc-stats text-uppercase ls fs-10 text-body-secondary mb-0" data-zanim-xs='{"delay":0.4}'></p>
                   </div>
                 </div>
               </div>
             </div>
           </div>
+        </div><!-- end of .container-->
+      </section><!-- <section> close ============================--><!-- ============================================-->
+
+
+
+      <!-- ============================================--><!-- <section> begin ============================-->
+      <section class="py-0 cc-hero-full">
+        <div class="bg-holder overlay" style="background-image:url(../assets/img/culture/hero.jpg);" data-zanim-xs='{"delay":0.4,"animation":"zoom-out"}' data-zanim-trigger="scroll"></div><!--/.bg-holder-->
+        <div class="container">
+          <div class="row align-items-end min-vh-100">
+            <div class="col-lg-8 pb-8 pb-md-9 cc-hero-full__text">
+              <div class="overflow-hidden">
+                <h4 class="text-uppercase fw-normal ls text-black bg-white p-1 rounded d-inline-block" data-zanim-xs='{"delay":0.5}' data-zanim-trigger="scroll">around houston</h4>
+              </div>
+              <div class="overflow-hidden">
+                <h1 class="text-white display-3 fs-4 fs-sm-3" data-zanim-xs='{"delay":0.6}' data-zanim-trigger="scroll"><span class="text-decoration-underline">culture calendar</span></h1>
+              </div>
+              <div class="overflow-hidden">
+                <p class="text-white fs-9 mt-3 mb-0 cc-hero-full__lede" data-zanim-xs='{"delay":0.7}' data-zanim-trigger="scroll">Opera, symphony, theater, dance and jazz I'm keeping an eye on. Good excuses for a date night or a night out with friends.</p>
+              </div>
+              <div class="overflow-hidden">
+                <p class="cc-stats text-uppercase ls fs-10 mt-4 mb-0" data-zanim-xs='{"delay":0.8}' data-zanim-trigger="scroll"></p>
+              </div>
+            </div>
+          </div><a class="indicator indicator-down" href="#cc-filterbar" aria-label="Browse the events"><span class="indicator-arrow indicator-arrow-one" data-zanim-xs='{"from":{"opacity":0,"y":15},"to":{"opacity":1,"y":-5,"scale":1},"ease":"Back.easeOut","duration":0.4,"delay":0.9}'></span><span class="indicator-arrow indicator-arrow-two" data-zanim-xs='{"from":{"opacity":0,"y":15},"to":{"opacity":1,"y":-5,"scale":1},"ease":"Back.easeOut","duration":0.4,"delay":1.05}'></span></a>
         </div><!-- end of .container-->
       </section><!-- <section> close ============================--><!-- ============================================-->
 

@@ -44,6 +44,15 @@
 .cc-hero .swiper-pagination { z-index: 3; }
 .cc-stats { margin-top: 1.5rem; }
 
+/* ---------- Hero layouts: full-page by default, split with ?layout=split ---------- */
+.cc-layout-split .cc-hero-full, html:not(.cc-layout-split) .cc-hero-split { display: none; }
+.cc-hero-full .cc-stats { color: rgba(255, 255, 255, .8); }
+.cc-hero-full__lede { max-width: 38rem; }
+.cc-hero-full .indicator-arrow { border-color: #fff; }
+.cc-hero-full .indicator { bottom: 1.5rem; }
+.cc-hero-full h1 { text-shadow: 0 2px 24px rgba(0, 0, 0, .45); }
+#cc-filterbar { scroll-margin-top: var(--cc-nav-h); }
+
 /* ---------- Sticky filter bar ---------- */
 .cc-filterbar {
   position: sticky; top: var(--cc-nav-h); z-index: 1020;

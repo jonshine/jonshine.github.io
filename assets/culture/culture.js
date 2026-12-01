@@ -125,7 +125,7 @@
   var elChips = $('cc-chips'), elFor = $('cc-for'), elWhen = $('cc-when'), elPresenter = $('cc-presenter'), elSearch = $('cc-search');
   var elCount = $('cc-count'), elClear = $('cc-clear'), elPill = $('cc-day-pill'), elBar = $('cc-filterbar');
   var elExtra = $('cc-filter-extra'), elFiltersToggle = $('cc-filters-toggle');
-  var elTimeline = $('cc-timeline'), elCal = $('cc-cal'), elStats = $('cc-stats'), elHero = $('cc-hero');
+  var elTimeline = $('cc-timeline'), elCal = $('cc-cal'), elHero = $('cc-hero');
   var elCalToggle = $('cc-cal-toggle'), elCalPanel = $('cc-cal-panel');
   if (!elTimeline || !elCal) return;
   var IMG = elTimeline.getAttribute('data-img-base') || '../assets/img/culture/';
@@ -368,11 +368,12 @@
     var venues = {};
     up.forEach(function (e) { if (e.venue) venues[e.venue.split(',')[0].replace(/\s*\(check site\)/i, '').trim()] = 1; });
     var nv = Object.keys(venues).length;
-    elStats.textContent = up.length + ' upcoming events \u00b7 ' + nv + ' venues' +
+    var text = up.length + ' upcoming events \u00b7 ' + nv + ' venues' +
       (UPDATED ? ' \u00b7 Updated ' + fmt(UPDATED, { month: 'short', day: 'numeric', year: 'numeric' }) : '');
+    document.querySelectorAll('.cc-stats').forEach(function (el) { el.textContent = text; });
   }
   function renderHero() {
-    if (!elHero) return;
+    if (!elHero || !elHero.offsetParent) return; // split hero is hidden in the default layout
     // CULTURE_HERO is set by the build script when assets/img/culture/hero.jpg exists.
     if (window.CULTURE_HERO) {
       elHero.innerHTML = '<div class="bg-holder" style="background-image:url(' + IMG + window.CULTURE_HERO + ')"></div>';
@@ -508,4 +509,11 @@
   renderHero();
   renderAll();
   sizeBar();
+
+  /* A shared, filtered link should open on the results, not on the full-page hero. */
+  if (/^#\S/.test(location.hash) && !/[?&]layout=split/.test(location.search)) {
+    window.addEventListener('load', function () {
+      setTimeout(function () { window.scrollTo(0, elBar.offsetTop - parseInt(getComputedStyle(document.documentElement).getPropertyValue('--cc-nav-h'), 10) || 0); }, 50);
+    });
+  }
 })();
