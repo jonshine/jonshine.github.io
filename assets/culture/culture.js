@@ -53,7 +53,7 @@
   var TODAY = todayChicago();
 
   /* ---------- state <-> URL hash ---------- */
-  var state = { types: [], forWho: 'any', presenter: '', when: 'upcoming', q: '', day: null, month: TODAY.slice(0, 7) };
+  var state = { types: [], forWho: 'any', presenter: '', tag: '', when: 'upcoming', q: '', day: null, month: TODAY.slice(0, 7) };
   var WHEN = ['upcoming', '30d', 'weekend', 'past'];
   var FOR = ['any', 'date', 'friends'];
   var PRESENTERS = {}; // slug -> { name, n }, built from the data
@@ -63,11 +63,17 @@
     (PRESENTERS[k] = PRESENTERS[k] || { name: e.presenter, n: 0 }).n++;
   });
 
+  var TAGSET = {}; // slug -> { name, n }, built from the data
+  EVENTS.forEach(function (e) {
+    (e.tags || []).forEach(function (t) { var k = slug(t); (TAGSET[k] = TAGSET[k] || { name: t, n: 0 }).n++; });
+  });
+
   function readHash() {
     var p = new URLSearchParams(location.hash.replace(/^#!?/, ''));
     state.types = (p.get('type') || '').split(',').filter(function (t) { return TYPE_BY_SLUG[t]; });
     state.forWho = FOR.indexOf(p.get('for')) > -1 ? p.get('for') : 'any';
     state.presenter = PRESENTERS[p.get('presenter')] ? p.get('presenter') : '';
+    state.tag = TAGSET[p.get('tag')] ? p.get('tag') : '';
     state.when = WHEN.indexOf(p.get('when')) > -1 ? p.get('when') : 'upcoming';
     state.q = p.get('q') || '';
     var d = p.get('day');
@@ -79,6 +85,7 @@
     if (state.types.length) p.set('type', state.types.join(','));
     if (state.forWho !== 'any') p.set('for', state.forWho);
     if (state.presenter) p.set('presenter', state.presenter);
+    if (state.tag) p.set('tag', state.tag);
     if (state.when !== 'upcoming') p.set('when', state.when);
     if (state.q) p.set('q', state.q);
     if (state.day) p.set('day', state.day);
@@ -86,7 +93,7 @@
     history.replaceState(null, '', location.pathname + location.search + (h ? '#' + h : ''));
   }
   function isFiltered() {
-    return !!(state.types.length || state.forWho !== 'any' || state.presenter || state.when !== 'upcoming' || state.q || state.day);
+    return !!(state.types.length || state.forWho !== 'any' || state.presenter || state.tag || state.when !== 'upcoming' || state.q || state.day);
   }
 
   /* ---------- filtering ---------- */
@@ -98,10 +105,11 @@
   function matchesBase(e) { // type, good for, search: shared by timeline and calendar
     if (state.types.length && state.types.indexOf(typeSlug(e.type)) < 0) return false;
     if (state.presenter && slug(e.presenter || '') !== state.presenter) return false;
+    if (state.tag && !(e.tags || []).some(function (t) { return slug(t) === state.tag; })) return false;
     if (state.forWho === 'date' && e.goodFor === 'Friends') return false;
     if (state.forWho === 'friends' && e.goodFor === 'Date night') return false;
     if (state.q) {
-      var hay = fold([e.title, e.presenter, e.venue, e.why].join(' '));
+      var hay = fold([e.title, e.presenter, e.venue, e.why, (e.tags || []).join(' ')].join(' '));
       var words = fold(state.q).split(/\s+/).filter(Boolean);
       for (var i = 0; i < words.length; i++) if (hay.indexOf(words[i]) < 0) return false;
     }
@@ -122,7 +130,7 @@
 
   /* ---------- DOM refs ---------- */
   function $(id) { return document.getElementById(id); }
-  var elChips = $('cc-chips'), elFor = $('cc-for'), elWhen = $('cc-when'), elPresenter = $('cc-presenter'), elSearch = $('cc-search');
+  var elChips = $('cc-chips'), elFor = $('cc-for'), elWhen = $('cc-when'), elPresenter = $('cc-presenter'), elTag = $('cc-tag'), elSearch = $('cc-search');
   var elCount = $('cc-count'), elClear = $('cc-clear'), elPill = $('cc-day-pill'), elBar = $('cc-filterbar');
   var elExtra = $('cc-filter-extra'), elFiltersToggle = $('cc-filters-toggle');
   var elTimeline = $('cc-timeline'), elCal = $('cc-cal'), elHero = $('cc-hero');
@@ -132,11 +140,14 @@
 
   /* ---------- shared fragments ---------- */
   function iconSvg(name, cls) { return '<i class="fa-solid fa-' + name + ' ' + (cls || '') + '" aria-hidden="true"></i>'; }
+  function favHtml(e) {
+    return e.fav ? '<span class="cc-fav" title="I want to go">' + iconSvg('heart') + '<span class="visually-hidden">I want to go</span></span>' : '';
+  }
   function tileHtml(e, eager) {
     var ts = typeSlug(e.type);
     if (!e.image) {
       return '<div class="cc-tile cc-tile--standin" data-type="' + ts + '">' + iconSvg(typeInfo(e.type).icon) +
-        '<span class="cc-tile__strip"></span></div>';
+        favHtml(e) + '<span class="cc-tile__strip"></span></div>';
     }
     var credit = '';
     if (e.imageCredit) {
@@ -146,7 +157,7 @@
     return '<div class="cc-tile' + (e.imageTier && e.imageTier !== 'event' ? ' cc-tile--fallback' : '') + '" data-type="' + ts + '">' +
       '<img src="' + esc(IMG + e.image) + '" alt="' + esc(e.imageAlt || '') + '" width="800" height="600" decoding="async"' +
       (eager ? '' : ' loading="lazy"') + '>' +
-      '<span class="cc-tile__strip"></span>' + credit + '</div>';
+      favHtml(e) + '<span class="cc-tile__strip"></span>' + credit + '</div>';
   }
   function shortRun(e) { var n = dayCount(e.start, e.end); return n >= 2 && n <= 3; }
   function dateRange(e) {
@@ -159,8 +170,9 @@
     var gf = e.goodFor ? '<span class="cc-goodfor">' + esc(e.goodFor.toLowerCase()) + '</span>' : '';
     var meta = esc(e.presenter || '') + (e.presenter ? ' &middot; ' : '') + (e.venue ? esc(e.venue) : 'Venue TBA');
     var link = safeUrl(e.link);
+    var tagChips = (e.tags || []).map(function (t) { return '<button type="button" class="cc-tagchip" data-tag="' + esc(slug(t)) + '" title="Show only ' + esc(t) + ' events">#' + esc(t) + '</button>'; }).join('');
     return '<div class="cc-body">' +
-      '<div class="cc-tags"><span class="cc-badge" data-type="' + ts + '">' + esc(e.type) + '</span>' + gf + '</div>' +
+      '<div class="cc-tags"><span class="cc-badge" data-type="' + ts + '">' + esc(e.type) + '</span>' + gf + tagChips + '</div>' +
       (opts && opts.through ? '<span class="cc-through">Through ' + esc(fmt(e.end, { month: 'short', day: 'numeric' })) + '</span>' : '') +
       '<h3 class="cc-title">' + esc(e.title) + '</h3>' +
       '<p class="cc-meta">' + meta + '</p>' +
@@ -341,6 +353,7 @@
     elFor.querySelectorAll('.cc-seg__btn').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-for') === state.forWho); });
     if (elWhen.value !== state.when) elWhen.value = state.when;
     if (elPresenter.value !== state.presenter) elPresenter.value = state.presenter;
+    if (elTag && elTag.value !== state.tag) elTag.value = state.tag;
     if (document.activeElement !== elSearch && elSearch.value !== state.q) elSearch.value = state.q;
     elPill.innerHTML = state.day ? '<span class="cc-pill">' + esc(fmt(state.day, { weekday: 'short', month: 'short', day: 'numeric' })) +
       '<button type="button" id="cc-day-clear" aria-label="Clear selected day">&times;</button></span>' : '';
@@ -348,6 +361,14 @@
     elClear.hidden = !isFiltered();
   }
 
+  function renderTagFilter() {
+    var keys = Object.keys(TAGSET).sort(function (a, b) { return TAGSET[a].name.localeCompare(TAGSET[b].name); });
+    if (!elTag) return;
+    if (!keys.length) { elTag.closest('.cc-field').hidden = true; return; }
+    elTag.innerHTML = '<option value="">any tag</option>' + keys.map(function (k) {
+      return '<option value="' + esc(k) + '">' + esc(TAGSET[k].name) + ' (' + TAGSET[k].n + ')</option>';
+    }).join('');
+  }
   function renderPresenters() {
     var keys = Object.keys(PRESENTERS).sort(function (a, b) { return PRESENTERS[a].name.localeCompare(PRESENTERS[b].name); });
     elPresenter.innerHTML = '<option value="">all presenters</option>' + keys.map(function (k) {
@@ -419,7 +440,7 @@
   }
 
   /* ---------- events ---------- */
-  function clearAll() { state.types = []; state.forWho = 'any'; state.presenter = ''; state.when = 'upcoming'; state.q = ''; state.day = null; elSearch.value = ''; }
+  function clearAll() { state.types = []; state.forWho = 'any'; state.presenter = ''; state.tag = ''; state.when = 'upcoming'; state.q = ''; state.day = null; elSearch.value = ''; }
 
   elChips.addEventListener('click', function (ev) {
     var b = ev.target.closest('.cc-chip'); if (!b) return;
@@ -434,6 +455,11 @@
   });
   elWhen.addEventListener('change', function () { state.when = elWhen.value; renderAll(); });
   elPresenter.addEventListener('change', function () { state.presenter = elPresenter.value; renderAll(); });
+  if (elTag) elTag.addEventListener('change', function () { state.tag = elTag.value; renderAll(); });
+  elTimeline.addEventListener('click', function (ev) {
+    var b = ev.target.closest('.cc-tagchip'); if (!b) return;
+    state.tag = b.getAttribute('data-tag'); renderAll();
+  });
   var searchTimer;
   elSearch.addEventListener('input', function () {
     clearTimeout(searchTimer);
@@ -503,6 +529,7 @@
 
   /* ---------- init ---------- */
   renderPresenters();
+  renderTagFilter();
   readHash();
   renderChips();
   renderStats();

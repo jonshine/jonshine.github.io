@@ -81,7 +81,7 @@
         '<a class="btn btn-dark w-100 mb-2" href="' + U.directionsUrl(p) + '" target="_blank" rel="noopener">' + icon('diamond-turn-right', 'me-2') + 'directions</a>' +
         (res ? '<a class="btn btn-outline-dark w-100 mb-2" href="' + esc(res) + '" target="_blank" rel="noopener">' + icon('calendar-check', 'me-2') + 'reservations</a>' : '') +
         (web ? '<a class="btn btn-outline-dark w-100" href="' + esc(web) + '" target="_blank" rel="noopener">' + icon('globe', 'me-2') + 'website</a>' : '') +
-        (tags ? '<div class="pd-tags"><span class="pl-field__label text-uppercase ls fs-10 d-block mb-2">good for</span>' + tags + '</div>' : '') +
+        (tags ? '<div class="pd-tags"><span class="pl-field__label text-uppercase ls fs-10 d-block mb-2">tags</span>' + tags + '</div>' : '') +
       '</div>' +
     '</div>';
 
