@@ -22,11 +22,21 @@
 [data-cat="outdoors"] { --pl: var(--pl-outdoors); }
 [data-cat="other"] { --pl: var(--pl-other); }
 
-/* ---------- header ---------- */
-.pl-head { padding: calc(3rem + 3.5rem) 0 2.5rem; }
-@media (min-width: 992px) { .pl-head { padding-top: calc(3rem + 4.5rem); } }
-.pl-sample { margin-top: 1.25rem; display: inline-block; padding: .2rem .6rem; border: 1px dashed #949494; border-radius: 999px; color: #666; }
+/* ---------- hero: full-page photo, same layout as the culture calendar ---------- */
+/* The photo is busy (lotería cards), so darken the bottom where the text sits. */
+.pl-hero-full { position: relative; }
+.pl-hero-full::after { content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none; background: linear-gradient(to top, rgba(0, 0, 0, .7), rgba(0, 0, 0, 0) 65%); }
+.pl-hero-full > .container, .pl-hero-full > .indicator { position: relative; z-index: 1; }
+.pl-hero-full > .indicator { position: absolute; }
+.pl-hero-full .pl-stats { color: rgba(255, 255, 255, .9); }
+.pl-hero-full__lede, .pl-hero-full .pl-stats { text-shadow: 0 1px 14px rgba(0, 0, 0, .7); }
+.pl-hero-full__lede { max-width: 38rem; }
+.pl-hero-full .indicator-arrow { border-color: #fff; }
+.pl-hero-full .indicator { bottom: 1.5rem; }
+.pl-hero-full h1 { text-shadow: 0 2px 24px rgba(0, 0, 0, .45); }
+.pl-sample { margin-top: 1.25rem; display: inline-block; padding: .2rem .6rem; border: 1px dashed rgba(255, 255, 255, .7); border-radius: 999px; color: rgba(255, 255, 255, .85); }
 .pl-sample[hidden] { display: none; }
+#pl-filterbar { scroll-margin-top: var(--pl-nav-h); }
 
 /* ---------- sticky filter bar (same pattern as the culture calendar) ---------- */
 .pl-filterbar { position: sticky; top: var(--pl-nav-h); z-index: 1020; background: #fff; border-bottom: 1px solid var(--sparrow-border-color, #e1e1e1); padding: .65rem 0; }

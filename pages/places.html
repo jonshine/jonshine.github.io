@@ -96,27 +96,31 @@
           </div>
         </div>
       </div><!-- ============================================--><!-- End of Preloader ===========================-->
-      <section class="pl-head border-bottom">
+
+      <!-- ============================================--><!-- <section> begin ============================-->
+      <section class="py-0 pl-hero-full">
+        <div class="bg-holder overlay" style="background-image:url(../assets/img/places/hero.jpg);" data-zanim-xs='{"delay":0.4,"animation":"zoom-out"}' data-zanim-trigger="scroll"></div><!--/.bg-holder-->
         <div class="container">
-          <div class="row align-items-end g-4">
-            <div class="col-lg-7" data-zanim-timeline="{}" data-zanim-trigger="scroll">
+          <div class="row align-items-end min-vh-100">
+            <div class="col-lg-8 pb-8 pb-md-9">
               <div class="overflow-hidden">
-                <h4 class="text-uppercase fw-normal ls text-white bg-dark p-1 rounded d-inline-block" data-zanim-xs='{"delay":0.1}'>around houston</h4>
+                <h4 class="text-uppercase fw-normal ls text-black bg-white p-1 rounded d-inline-block" data-zanim-xs='{"delay":0.5}' data-zanim-trigger="scroll">around houston</h4>
               </div>
               <div class="overflow-hidden">
-                <h1 class="display-3 fs-4 fs-sm-3 text-black" data-zanim-xs='{"delay":0.2}'><span class="text-decoration-underline">favorite places</span></h1>
+                <h1 class="text-white display-3 fs-4 fs-sm-3" data-zanim-xs='{"delay":0.6}' data-zanim-trigger="scroll"><span class="text-decoration-underline">favorite places</span></h1>
               </div>
               <div class="overflow-hidden">
-                <p class="text-body-highlight fs-9 mt-3 mb-0" data-zanim-xs='{"delay":0.3}'>The restaurants, bars and coffee shops I keep going back to around Houston, plus a few beach stops in Galveston.</p>
+                <p class="text-white fs-9 mt-3 mb-0 pl-hero-full__lede" data-zanim-xs='{"delay":0.7}' data-zanim-trigger="scroll">The restaurants, bars and coffee shops I keep going back to around Houston, plus a few beach stops in Galveston.</p>
               </div>
+              <div class="overflow-hidden">
+                <p class="pl-stats text-uppercase ls fs-10 mt-4 mb-0" id="pl-stats" data-zanim-xs='{"delay":0.8}' data-zanim-trigger="scroll"></p>
+              </div>
+              <p class="pl-sample fs-10 mb-0" id="pl-sample" hidden="hidden">Sample entries for layout. The takes and ratings are placeholders.</p>
             </div>
-            <div class="col-lg-5 text-lg-end">
-              <p class="pl-stats text-uppercase ls fs-10 text-body-secondary mb-0" id="pl-stats"></p>
-            </div>
-          </div>
-          <p class="pl-sample fs-10 mb-0" id="pl-sample" hidden="hidden">Sample entries for layout. The takes and ratings are placeholders.</p>
-        </div>
-      </section>
+          </div><a class="indicator indicator-down" href="#pl-filterbar" aria-label="Browse the places"><span class="indicator-arrow indicator-arrow-one" data-zanim-xs='{"from":{"opacity":0,"y":15},"to":{"opacity":1,"y":-5,"scale":1},"ease":"Back.easeOut","duration":0.4,"delay":0.9}'></span><span class="indicator-arrow indicator-arrow-two" data-zanim-xs='{"from":{"opacity":0,"y":15},"to":{"opacity":1,"y":-5,"scale":1},"ease":"Back.easeOut","duration":0.4,"delay":1.05}'></span></a>
+        </div><!-- end of .container-->
+      </section><!-- <section> close ============================--><!-- ============================================-->
+
       <div class="pl-filterbar" id="pl-filterbar">
         <div class="container-fluid pl-filterbar__inner">
           <div class="pl-filterbar__row">

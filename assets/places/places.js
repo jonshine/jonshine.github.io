@@ -270,4 +270,11 @@
   // Tiles go on after the first fit, so none are swapped out while the theme's preloader is still counting images.
   if (map) U.tileLayer().addTo(map);
   window.addEventListener('load', sizeBar);
+
+  /* A shared, filtered link should open on the results, not on the full-page hero. */
+  if (/^#\S/.test(location.hash)) {
+    window.addEventListener('load', function () {
+      setTimeout(function () { window.scrollTo(0, elBar.offsetTop - (parseInt(getComputedStyle(document.documentElement).getPropertyValue('--pl-nav-h'), 10) || 0)); }, 50);
+    });
+  }
 })();
