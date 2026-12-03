@@ -2,39 +2,22 @@
    Loaded after user.css on pages/culture.html only. */
 
 :root {
-  --cc-opera: #b23a48;
-  --cc-symphony: #2f5d8a;
-  --cc-pops: #2a8c82;
-  --cc-theater: #d0743c;
-  --cc-musical: #c9a227;
-  --cc-dance: #a64d79;
-  --cc-chamber: #6b4fa0;
-  --cc-jazz: #4c8c4a;
-  --cc-cabaret: #5f6368;
-  --cc-special: #9aa0a6;
+  --cc-fallback: #9aa0a6;   /* color for anything without a parent/type color */
   --cc-nav-h: 0px;   /* fixed site nav height, set by culture.js */
   --cc-stick: 0px;   /* nav + filter bar height, set by culture.js */
   --cc-ink: #212529;
 }
 
-/* Type -> color. data-type holds the type slug. */
-[data-type="opera"] { --cc: var(--cc-opera); }
-[data-type="symphony"] { --cc: var(--cc-symphony); }
-[data-type="pops"] { --cc: var(--cc-pops); }
-[data-type="theater"] { --cc: var(--cc-theater); }
-[data-type="musical"] { --cc: var(--cc-musical); }
-[data-type="ballet-and-dance"] { --cc: var(--cc-dance); }
-[data-type="chamber-and-early-music"] { --cc: var(--cc-chamber); }
-[data-type="jazz"] { --cc: var(--cc-jazz); }
-[data-type="concert-and-cabaret"] { --cc: var(--cc-cabaret); }
-[data-type="special-event"] { --cc: var(--cc-special); }
+/* Colors come from the Sheet: culture.js injects [data-parent="..."] and [data-type="..."]
+   rules that set --cc (<style id="cc-taxonomy-colors">). Everything below reads
+   var(--cc, var(--cc-fallback)). */
 
 /* ---------- Hero ---------- */
 .cc-hero { min-height: 18rem; overflow: hidden; }
 .cc-hero .swiper { position: absolute; inset: 0; }
 .cc-slide { position: relative; height: 100%; min-height: inherit; color: #fff; }
 .cc-slide__bg { position: absolute; inset: 0; background-size: cover; background-position: center; }
-.cc-slide--standin .cc-slide__bg { background: var(--cc, var(--cc-special)); }
+.cc-slide--standin .cc-slide__bg { background: var(--cc, var(--cc-fallback)); }
 .cc-slide__icon { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%); font-size: 7rem; color: rgba(255, 255, 255, .35); }
 .cc-slide__icon svg { width: 1em; height: 1em; }
 .cc-slide::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(0, 0, 0, .75), rgba(0, 0, 0, 0) 55%); }
@@ -76,9 +59,20 @@
 }
 .cc-chip:hover { border-color: var(--bs-border-color, #dee2e6); }
 .cc-chip.active { border-color: #000; }
+.cc-chip__n { font-size: .7rem; font-weight: 400; color: #495057; }
+/* Whole parent selected: tinted like a badge. Some of its types selected: outlined in its color, no fill. */
+.cc-chip.active[data-parent] { background: color-mix(in srgb, var(--cc, var(--cc-fallback)) 15%, #fff); }
+.cc-chip.is-partial { border-color: var(--cc, var(--cc-fallback)); background: transparent; }
+
+/* Row 2: the types of the active parent(s) */
+.cc-filterbar__row--sub { padding-left: .75rem; }
+.cc-chips--sub { margin-top: .35rem; }
+.cc-chip--sub { font-size: .85rem; padding-top: .25rem; padding-bottom: .25rem; }
+.cc-sublabel { flex: 0 0 auto; display: inline-flex; align-items: center; margin: 0 .25rem 0 .9rem; color: #495057; font-weight: 700; white-space: nowrap; }
+.cc-sublabel:first-child { margin-left: 0; }
 .cc-chip:focus-visible, .cc-seg__btn:focus-visible, .cc-day:focus-visible, .cc-clear:focus-visible,
 .cc-card__link:focus-visible, .cc-pill button:focus-visible, .cc-ics:focus-visible { outline: 2px solid #000; outline-offset: 2px; }
-.cc-dot { width: .6rem; height: .6rem; border-radius: 50%; background: var(--cc, var(--cc-special)); flex: 0 0 auto; display: inline-block; }
+.cc-dot { width: .6rem; height: .6rem; border-radius: 50%; background: var(--cc, var(--cc-fallback)); flex: 0 0 auto; display: inline-block; }
 
 .cc-filters-toggle { flex: 0 0 auto; text-transform: uppercase; letter-spacing: .1em; font-size: .7rem; }
 .cc-filterbar__extra { display: none; gap: .75rem 1.25rem; align-items: flex-end; flex-wrap: wrap; padding-top: .75rem; }
@@ -146,7 +140,7 @@
 .cc-tooltip__day { font-size: .65rem; letter-spacing: .12em; text-transform: uppercase; opacity: .7; margin-bottom: .35rem; }
 .cc-tooltip ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; }
 .cc-tooltip li { display: flex; gap: .6rem; align-items: center; }
-.cc-tooltip img, .cc-tooltip .cc-tooltip__ph { width: 64px; height: 64px; border-radius: .25rem; object-fit: cover; flex: 0 0 64px; background: var(--cc, var(--cc-special)); }
+.cc-tooltip img, .cc-tooltip .cc-tooltip__ph { width: 64px; height: 64px; border-radius: .25rem; object-fit: cover; flex: 0 0 64px; background: var(--cc, var(--cc-fallback)); }
 .cc-tooltip__tag { display: block; font-size: .6rem; letter-spacing: .1em; text-transform: uppercase; opacity: .7; }
 
 /* ---------- Timeline ---------- */
@@ -162,7 +156,7 @@
 .cc-events::before { content: ""; position: absolute; top: .5rem; bottom: .5rem; left: .35rem; width: 1px; background: var(--bs-border-color, #dee2e6); }
 .cc-event { position: relative; }
 .cc-event.is-past { opacity: .5; }
-.cc-node { position: absolute; left: -1.5rem; top: 1.1rem; width: .75rem; height: .75rem; margin-left: 0; border-radius: 50%; background: var(--cc, var(--cc-special)); border: 2px solid #fff; box-shadow: 0 0 0 1px var(--bs-border-color, #dee2e6); }
+.cc-node { position: absolute; left: -1.5rem; top: 1.1rem; width: .75rem; height: .75rem; margin-left: 0; border-radius: 50%; background: var(--cc, var(--cc-fallback)); border: 2px solid #fff; box-shadow: 0 0 0 1px var(--bs-border-color, #dee2e6); }
 .cc-date { display: flex; align-items: baseline; gap: .4rem; margin-bottom: .35rem; line-height: 1; text-transform: uppercase; letter-spacing: .1em; font-size: .7rem; color: #495057; font-weight: 700; }
 .cc-date__day { font-size: 1.5rem; letter-spacing: 0; color: #000; }
 .cc-date__to { font-size: .65rem; font-weight: 400; letter-spacing: .06em; text-transform: none; }
@@ -193,9 +187,9 @@
 .cc-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .3s; }
 .cc-card:hover .cc-tile img, .cc-card:focus-within .cc-tile img { transform: scale(1.05); }
 .cc-tile--fallback::before { content: ""; position: absolute; inset: 0; z-index: 1; background: rgba(0, 0, 0, .25); }
-.cc-tile--standin { background: var(--cc, var(--cc-special)); display: flex; align-items: center; justify-content: center; color: rgba(255, 255, 255, .85); font-size: 3.5rem; }
+.cc-tile--standin { background: var(--cc, var(--cc-fallback)); display: flex; align-items: center; justify-content: center; color: rgba(255, 255, 255, .85); font-size: 3.5rem; }
 .cc-tile--standin svg { width: 1em; height: 1em; }
-.cc-tile__strip { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; height: 3px; background: var(--cc, var(--cc-special)); }
+.cc-tile__strip { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; height: 3px; background: var(--cc, var(--cc-fallback)); }
 .cc-fav { position: absolute; z-index: 3; top: .6rem; left: .6rem; width: 2.25rem; height: 2.25rem; border-radius: 50%; background: rgba(0, 0, 0, .55); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: .95rem; }
 .cc-tile__credit { position: absolute; z-index: 3; right: .5rem; bottom: .4rem; max-width: 90%; font-size: .6rem; line-height: 1.2; color: rgba(255, 255, 255, .7); text-shadow: 0 1px 2px rgba(0, 0, 0, .8); text-align: right; }
 .cc-tile__credit a { color: inherit; text-decoration: underline; }
@@ -205,7 +199,7 @@
 .cc-badge {
   display: inline-block; font-size: .65rem; letter-spacing: .1em; text-transform: uppercase; font-weight: 700;
   padding: .2rem .55rem; border-radius: 999px; color: var(--cc-ink);
-  background: color-mix(in srgb, var(--cc, var(--cc-special)) 15%, #fff);
+  background: color-mix(in srgb, var(--cc, var(--cc-fallback)) 15%, #fff);
 }
 .cc-goodfor { display: inline-block; font-size: .65rem; letter-spacing: .1em; text-transform: uppercase; padding: .15rem .5rem; border: 1px solid #adb5bd; border-radius: 999px; color: #495057; }
 .cc-tagchip { font: inherit; font-size: .7rem; padding: .1rem .15rem; border: 0; background: none; color: #495057; cursor: pointer; text-decoration: underline; text-decoration-color: #ced4da; text-underline-offset: 2px; }
