@@ -8,6 +8,11 @@
   color: #fff;
 }
 
+@media (max-width: 991.98px) {
+  .bg-holder.bg-focus-top-mobile {
+    background-position: center top;
+  }
+}
 a.text-cv-link {
   color: #000000;
   font-weight: 600;
