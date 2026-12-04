@@ -4,6 +4,7 @@
 :root {
   --cc-fallback: #9aa0a6;   /* color for anything without a parent/type color */
   --cc-nav-h: 0px;   /* fixed site nav height, set by culture.js */
+  --cc-find-h: 0px;   /* sticky search row height, set by culture.js */
   --cc-stick: 0px;   /* nav + filter bar height, set by culture.js */
   --cc-ink: #212529;
 }
@@ -36,17 +37,22 @@
 .cc-hero-full h1 { text-shadow: 0 2px 24px rgba(0, 0, 0, .45); }
 #cc-filterbar { scroll-margin-top: var(--cc-nav-h); }
 
-/* ---------- Sticky filter bar ---------- */
-.cc-filterbar {
-  position: sticky; top: var(--cc-nav-h); z-index: 1020;
-  background: #fff; border-bottom: 1px solid var(--bs-border-color, #dee2e6);
-  padding: .65rem 0;
-}
-/* Chips on top; below them the controls, with the count at the right (one column on phones). */
-.cc-filterbar .container { display: grid; grid-template-columns: minmax(0, 1fr); }
-@media (min-width: 768px) {
-  .cc-filterbar .container { grid-template-columns: minmax(0, 1fr) auto; column-gap: 1rem; }
-  .cc-filterbar__row { grid-column: 1 / -1; }
+/* ---------- Sticky filter bar (categories and types); static on phones ---------- */
+.cc-filterbar { background: #fff; border-bottom: 1px solid var(--bs-border-color, #dee2e6); padding: .65rem 0; }
+@media (min-width: 768px) { .cc-filterbar { position: sticky; top: var(--cc-nav-h); z-index: 1020; } }
+/* Search + count: sticky above the event list, under the filter bar */
+.cc-find { position: sticky; top: var(--cc-stick); z-index: 6; display: flex; align-items: center; gap: .5rem 1rem; background: #fff; padding: .6rem 0; }
+.cc-find .cc-search { flex: 1 1 8rem; min-width: 0; font-size: .875rem; padding-top: .3rem; padding-bottom: .3rem; }
+.cc-find .cc-count { flex: 0 0 auto; min-width: 5.5rem; white-space: nowrap; }
+.cc-find__meta { display: flex; align-items: center; justify-content: flex-end; gap: .25rem .75rem; flex: 0 0 auto; }
+
+/* ---------- Sidebar: calendar with the secondary filters under it ---------- */
+@media (min-width: 992px) {
+  .cc-side {
+    position: sticky; top: calc(var(--cc-stick) + 1rem);
+    max-height: calc(100vh - var(--cc-stick) - 2rem); overflow-y: auto; overscroll-behavior: contain;
+    scrollbar-width: thin; padding-right: .5rem;
+  }
 }
 .cc-filterbar__row { display: flex; align-items: center; gap: .5rem; min-width: 0; }
 .cc-chips { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; margin: 0; padding: 0; list-style: none; }
@@ -74,21 +80,20 @@
 .cc-card__link:focus-visible, .cc-pill button:focus-visible, .cc-ics:focus-visible { outline: 2px solid #000; outline-offset: 2px; }
 .cc-dot { width: .6rem; height: .6rem; border-radius: 50%; background: var(--cc, var(--cc-fallback)); flex: 0 0 auto; display: inline-block; }
 
-.cc-filters-toggle { flex: 0 0 auto; text-transform: uppercase; letter-spacing: .1em; font-size: .7rem; }
-.cc-filterbar__extra { display: none; gap: .75rem 1.25rem; align-items: flex-end; flex-wrap: wrap; padding-top: .75rem; }
-.cc-filterbar__extra.is-open { display: flex; }
-@media (min-width: 768px) { .cc-filterbar__extra { display: flex; } }
-.cc-field { display: flex; flex-direction: column; gap: .2rem; }
-.cc-field--grow { flex: 1 1 12rem; }
+.cc-filters-toggle {  text-transform: uppercase; letter-spacing: .1em; font-size: .7rem; }
+.cc-filterbar__extra { display: none; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; padding-top: 1.25rem; margin-top: 1.25rem; border-top: 1px solid var(--bs-border-color, #dee2e6); }
+.cc-filterbar__extra.is-open { display: grid; }
+@media (min-width: 992px) { .cc-filterbar__extra { display: grid; } }
+.cc-field { display: flex; flex-direction: column; gap: .2rem; min-width: 0; }
+/* good for and presenter take the full width; when and tag sit side by side */
+.cc-field:nth-child(1), .cc-field:nth-child(3) { grid-column: 1 / -1; }
 .cc-field__label { color: #495057; margin: 0; }
-.cc-select { min-width: 9.5rem; }
-.cc-select--presenter { width: 14rem; max-width: 100%; text-overflow: ellipsis; }
+.cc-select, .cc-select--presenter { width: 100%; min-width: 0; text-overflow: ellipsis; }
+.cc-seg { align-self: flex-start; max-width: 100%; }
 .cc-seg { display: inline-flex; border: 1px solid #adb5bd; border-radius: .375rem; overflow: hidden; }
 .cc-seg__btn { background: #fff; border: 0; padding: .3rem .7rem; font-size: .8rem; font-weight: 700; color: #495057; cursor: pointer; white-space: nowrap; }
 .cc-seg__btn + .cc-seg__btn { border-left: 1px solid #adb5bd; }
 .cc-seg__btn[aria-pressed="true"] { background: #000; color: #fff; }
-.cc-filterbar__meta { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; padding-top: .5rem; }
-@media (min-width: 768px) { .cc-filterbar__meta { align-self: end; justify-content: flex-end; padding-bottom: .15rem; } }
 .cc-count { color: #495057; font-weight: 700; }
 .cc-clear { color: #000; text-decoration: underline; }
 .cc-pill-slot { display: inline-flex; }
@@ -97,9 +102,6 @@
 .cc-pill button:focus-visible { outline-color: #fff; }
 
 /* ---------- Calendar ---------- */
-@media (min-width: 992px) {
-  .cc-cal-panel { position: sticky; top: calc(var(--cc-stick) + 1rem); }
-}
 /* below lg the calendar is a collapsible panel (not [hidden]: Bootstrap forces that to display:none !important) */
 .cc-cal-panel.is-collapsed { display: none; }
 @media (min-width: 992px) { .cc-cal-panel.is-collapsed { display: block; } }
@@ -144,9 +146,9 @@
 .cc-tooltip__tag { display: block; font-size: .6rem; letter-spacing: .1em; text-transform: uppercase; opacity: .7; }
 
 /* ---------- Timeline ---------- */
-.cc-group { margin-bottom: 2.5rem; }
+.cc-group { margin-bottom: 2.5rem; padding: 0; } /* <section>: the theme gives it 4rem of padding */
 .cc-group__head {
-  position: sticky; top: var(--cc-stick); z-index: 5; background: #fff;
+  position: sticky; top: calc(var(--cc-stick) + var(--cc-find-h)); z-index: 5; background: #fff;
   display: flex; align-items: baseline; gap: .75rem; margin: 0 0 1rem; padding: .6rem 0;
   border-bottom: 1px solid var(--bs-border-color, #dee2e6);
   font-size: .9rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;

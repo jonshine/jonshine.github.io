@@ -205,7 +205,7 @@
   /* ---------- DOM refs ---------- */
   function $(id) { return document.getElementById(id); }
   var elChips = $('cc-chips'), elFor = $('cc-for'), elWhen = $('cc-when'), elPresenter = $('cc-presenter'), elTag = $('cc-tag'), elSearch = $('cc-search');
-  var elCount = $('cc-count'), elClear = $('cc-clear'), elPill = $('cc-day-pill'), elBar = $('cc-filterbar');
+  var elCount = $('cc-count'), elClear = $('cc-clear'), elPill = $('cc-day-pill'), elBar = $('cc-filterbar'), elFind = $('cc-find');
   var elExtra = $('cc-filter-extra'), elFiltersToggle = $('cc-filters-toggle');
   var elTimeline = $('cc-timeline'), elCal = $('cc-cal'), elHero = $('cc-hero');
   var elCalToggle = $('cc-cal-toggle'), elCalPanel = $('cc-cal-panel');
@@ -624,15 +624,16 @@
 
   window.addEventListener('hashchange', function () { readHash(); renderAll(); });
 
-  /* The sticky bar's height drives the sticky offsets of month headings and the calendar. */
+  /* The fixed site nav's height drives the sticky offsets of month headings and the sidebar. */
   function sizeBar() {
     var nav = document.querySelector('.fancynavbar'), navH = 0;
     if (nav && getComputedStyle(nav).position === 'fixed' && nav.getBoundingClientRect().top <= 0) navH = nav.offsetHeight;
     var st = document.documentElement.style;
     st.setProperty('--cc-nav-h', navH + 'px');
-    st.setProperty('--cc-stick', (navH + elBar.offsetHeight) + 'px');
+    st.setProperty('--cc-find-h', elFind.offsetHeight + 'px');
+    st.setProperty('--cc-stick', (navH + (getComputedStyle(elBar).position === 'sticky' ? elBar.offsetHeight : 0)) + 'px');
   }
-  if ('ResizeObserver' in window) new ResizeObserver(sizeBar).observe(elBar);
+  if ('ResizeObserver' in window) { var ro = new ResizeObserver(sizeBar); ro.observe(elBar); ro.observe(elFind); }
   window.addEventListener('resize', sizeBar);
 
   /* ---------- init ---------- */
@@ -648,7 +649,7 @@
   /* A shared, filtered link should open on the results, not on the full-page hero. */
   if (/^#\S/.test(location.hash) && !/[?&]layout=split/.test(location.search)) {
     window.addEventListener('load', function () {
-      setTimeout(function () { window.scrollTo(0, elBar.offsetTop - parseInt(getComputedStyle(document.documentElement).getPropertyValue('--cc-nav-h'), 10) || 0); }, 50);
+      setTimeout(function () { window.scrollTo(0, elBar.getBoundingClientRect().top + window.pageYOffset - (parseInt(getComputedStyle(document.documentElement).getPropertyValue('--cc-nav-h'), 10) || 0)); }, 50);
     });
   }
 })();
