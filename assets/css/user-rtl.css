@@ -12,6 +12,15 @@
   .bg-holder.bg-focus-top-mobile {
     background-position: center top;
   }
+  .bg-holder.bg-focus-crochet-mobile {
+    background-position: center 10%;
+  }
+  .bg-holder.bg-focus-upper-mobile {
+    background-position: center 45%;
+  }
+  .bg-holder.bg-focus-mid-upper-mobile {
+    background-position: center 25%;
+  }
 }
 a.text-cv-link {
   color: #000000;
