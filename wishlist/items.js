@@ -376,7 +376,7 @@ window.WISHLIST = [
     "store": "Lumens",
     "price": 96,
     "image": "https://images.lumens.com/is/image/Lumens/AILP311315_alt09?wid=800&fmt=jpg",
-    "category": "Home & Holiday",
+    "category": "Rich",
     "priority": "top",
     "summary": "Cordless rechargeable table lamp by Zafferano America.",
     "notes": "Comes in 10 finishes. I'd like the black one.",
@@ -1391,7 +1391,7 @@ window.WISHLIST = [
     "store": "Amazon",
     "price": 127.49,
     "image": "https://m.media-amazon.com/images/I/81NRnlzDzWL._AC_SL1500_.jpg",
-    "category": "Outdoors",
+    "category": "Rich",
     "priority": "nice",
     "summary": "Lightweight folding backpack chairs with 4-position recline, cup holder and side pouch.",
     "notes": "2-pack, Blue Tropical Leaves.",
@@ -1406,5 +1406,33 @@ window.WISHLIST = [
       ]
     ],
     "added": "2026-11-21"
+  },
+  {
+    "id": "wolfbox-megaflow-50-electric-air-duster",
+    "title": "WOLFBOX MegaFlow 50 Electric Air Duster",
+    "url": "https://www.amazon.com/dp/B0DSW7R4VN",
+    "store": "Amazon",
+    "price": 39.99,
+    "image": "https://m.media-amazon.com/images/I/713BEhBxXWL._AC_SL1500_.jpg",
+    "category": "Rich",
+    "priority": "nice",
+    "summary": "Rechargeable compressed-air replacement, up to 110,000 RPM with 3 speeds and 4 nozzles.",
+    "added": "2026-12-07"
+  },
+  {
+    "id": "triggerpoint-grid-1-foam-roller",
+    "title": "TriggerPoint GRID 1.0 Foam Roller, 13\"",
+    "url": "https://www.amazon.com/dp/B0040EGNIU",
+    "store": "Amazon",
+    "price": 39.95,
+    "image": "https://m.media-amazon.com/images/I/71ClyE9u1OL._AC_SL1500_.jpg",
+    "category": "Rich",
+    "priority": "nice",
+    "summary": "Multi-density foam roller for muscle recovery and mobility.",
+    "details": [
+      ["Size", "13 inch"],
+      ["Color", "Black"]
+    ],
+    "added": "2026-12-07"
   }
 ];
