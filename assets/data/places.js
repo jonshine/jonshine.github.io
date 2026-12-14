@@ -16,7 +16,7 @@
 //   website, reserve            https links, or null
 //   image, imageCredit          800x600 JPEG in assets/img/places/, or null for the stand-in tile
 //   detail                      null, or { body: [], order: [], tips: [], gallery: [] } for a detail page
-window.HOUSTON_PLACES_UPDATED = "2026-12-07";
+window.HOUSTON_PLACES_UPDATED = "2026-12-14";
 window.HOUSTON_PLACES_SAMPLE = false;
 window.HOUSTON_PLACES = [
   {"id": "13-celsius", "name": "13 Celsius", "category": "Bar", "kind": "Wine bar", "neighborhood": "Midtown", "address": "3000 Caroline St, Houston, TX 77004", "lat": 29.74123, "lng": -95.373626, "price": null, "rating": null, "goTo": null, "take": "Long-running enoteca-style wine bar; wide list by taste, glass or bottle, plus cheese boards and truffles.", "tags": [], "fav": false, "website": null, "reserve": null, "image": null, "imageCredit": null, "detail": null},
