@@ -986,7 +986,7 @@ function SceneBudgetLine() {
         { start: 15.6, end: 18.9, kicker: 'Prices change', color: COL.amber, text: 'Now the theater raises coke to $3 a cup. Popcorn still costs $4.' },
         { start: 19.0, end: 22.7, kicker: 'The line pivots', color: COL.slate, text: 'Popcorn’s max is unchanged, but $24 now buys only 8 cokes — the line swings inward.' },
         { start: 22.8, end: 30, kicker: 'The takeaway', color: COL.green, text: 'A higher price steepens the slope and shrinks the set of snacks you can afford.' },
-      ]} />
+      ].map((c) => ({ ...c, balance: true }))} />
     </React.Fragment>
   );
 }
@@ -1137,9 +1137,9 @@ const asLine = (s) => { const xa = Math.max(0.06 + s, 0.012), xb = Math.min(0.96
 const fadeWin = (t, a, b) => prog(t, a, a + 0.9, Easing.easeOutCubic) * (b == null ? 1 : 1 - prog(t, b, b + 0.8));
 const moved = (t, c) => c.moves.reduce((v, m) => v + m[2] * prog(t, m[0], m[1], Easing.easeInOutCubic), c.base);
 
-// Typeset "Qf" in captions with a true subscript, matching the axis label.
-const withQf = (text) => text.split('Qf').flatMap((part, i) => i === 0 ? [part] : [
-  <span key={i}>Q<sub style={{ fontSize: '0.62em', lineHeight: 0 }}>f</sub></span>, part]);
+// Typeset "Qf", "Qc", "Pc", "Wc" and "Lc" in captions with a true subscript, matching the axis labels.
+const withQf = (text) => text.split(/\b([QPWL][fc])\b/).map((part, i) => i % 2 === 0 ? part
+  : <span key={i}>{part[0]}<sub style={{ fontSize: '0.62em', lineHeight: 0 }}>{part[1]}</sub></span>);
 
 function ADASScene(cfg) {
   const t = useTime();
@@ -1988,6 +1988,680 @@ function SceneMultiplier() {
   );
 }
 
+// ╔══════════════════════════════════════════════════════════════════════════╗
+// ║  MICRO SERIES                                                              ║
+// ╚══════════════════════════════════════════════════════════════════════════╝
+// Captions sit on a steady 4.8 s beat: beat k starts at bt(k). caps() turns
+// [kicker, color, text] rows into timed captions; the last one runs to `end`.
+const bt = (k) => 0.6 + 4.8 * k;
+const caps = (end, rows) => rows.map(([k, c, x], i) => [bt(i), i === rows.length - 1 ? end : bt(i + 1) - 0.1, k, c, x]);
+const inn = (t, k, d = 0) => io(t, bt(k) + d, bt(k) + d + 1.6);          // curve draw-in or move at beat k
+const show = (t, k, d = 0, out) => fadeWin(t, bt(k) + d, out);          // fade in at beat k
+const DKG = '#15803d';
+// Shaded area between f and g from x0 to x1.
+const between = (s, f, g, x0, x1, fill, o) => {
+  const up = [], dn = [];
+  for (let i = 0; i <= 40; i++) { const x = x0 + ((x1 - x0) * i) / 40; up.push([x, f(x)]); dn.unshift([x, g(x)]); }
+  return poly(s, up.concat(dn), fill, o);
+};
+const rectOn = (s, x0, y0, x1, y1, fill, o) => poly(s, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], fill, o);
+
+// One firm's cost curves, shared by every market-structure scene so they compare directly.
+// AVC bottoms out at q = 6 (6.8) and ATC at q = 8 (14). MC passes through both minimums.
+const FCOST = 51.2;
+const cAVC = (q) => 14 - 2.4 * q + 0.2 * q * q;
+const cMC = (q) => 14 - 4.8 * q + 0.6 * q * q;
+const cATC = (q) => cAVC(q) + FCOST / q;
+const qForMC = (p) => (4.8 + Math.sqrt(Math.max(0, 23.04 - 2.4 * (14 - p)))) / 1.2;   // rising part of MC
+
+// ── CIRCULAR FLOW ────────────────────────────────────────────────────────────
+function SceneCircular() {
+  const t = useTime();
+  const at = (pts, u) => { const L = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1])), sum = L.reduce((a, b) => a + b, 0);
+    let d = clamp(u, 0, 1) * sum; for (let i = 0; i < L.length; i++) { if (d <= L[i] || i === L.length - 1) { const k = d / L[i]; return [lerp(pts[i][0], pts[i + 1][0], k), lerp(pts[i][1], pts[i + 1][1], k)]; } d -= L[i]; } };
+  const flow = (pts, color, beat, d, dir) => {
+    const p = inn(t, beat, d), e = pts[pts.length - 1], b = pts[pts.length - 2], v = Math.abs(e[0] - b[0]) < 1;
+    const sg = v ? Math.sign(e[1] - b[1]) : Math.sign(e[0] - b[0]), c = at(pts, ((t * 0.28 + dir) % 1));
+    const head = v ? `${e[0] - 10},${e[1] - sg * 16} ${e[0]},${e[1]} ${e[0] + 10},${e[1] - sg * 16}` : `${e[0] - sg * 16},${e[1] - 10} ${e[0]},${e[1]} ${e[0] - sg * 16},${e[1] + 10}`;
+    return (<g>
+      <path d={'M' + pts.map((q) => q.join(' ')).join('L')} fill="none" stroke={color} strokeWidth={5} strokeLinejoin="round" pathLength={1} strokeDasharray={1} strokeDashoffset={1 - p} opacity={clamp(p * 8, 0, 1)} />
+      <polygon points={head} fill={color} opacity={prog(p, 0.9, 1)} />
+      {p >= 1 && <circle cx={c[0]} cy={c[1]} r={9} fill={color} stroke="#fff" strokeWidth={3} />}
+    </g>);
+  };
+  const box = (x, y, a, b, k, color, w = 270) => { const o = show(t, k); return (
+    <g opacity={o}><rect x={x - w / 2} y={y - 48} width={w} height={96} rx={16} fill="#fff" stroke={color} strokeWidth={4} />
+      <text x={x} y={y - 4} textAnchor="middle" fontFamily={GROT} fontSize={28} fontWeight={700} fill={COL.ink}>{a}</text>
+      <text x={x} y={y + 27} textAnchor="middle" fontFamily={SANS} fontSize={20} fontWeight={600} fill={COL.body}>{b}</text></g>); };
+  const R = COL.indigo, M = COL.green, r = inn(t, 2, 1), g = inn(t, 3, 1);
+  const rl = (x, y, s, al, k, d, c) => tx(x, y, s, { size: 22, color: c, align: al, o: show(t, k, d) });
+  return (
+    <Stage title="The Circular Flow Model" svg={
+      <g>
+        {flow([[1190, 392], [1190, 152], [837, 152]], R, 2, 0.2, 0)}{flow([[563, 152], [210, 152], [210, 390]], R, 2, 1.0, 0.25)}
+        {flow([[210, 488], [210, 728], [561, 728]], R, 3, 0.2, 0.5)}{flow([[837, 728], [1190, 728], [1190, 490]], R, 3, 1.0, 0.75)}
+        {flow([[1090, 488], [1090, 680], [839, 680]], M, 4, 0.2, 0)}{flow([[563, 680], [310, 680], [310, 490]], M, 4, 1.0, 0.25)}
+        {flow([[310, 392], [310, 200], [561, 200]], M, 5, 0.2, 0.5)}{flow([[837, 200], [1090, 200], [1090, 390]], M, 5, 1.0, 0.75)}
+        {box(260, 440, 'Businesses', 'make goods', 0, COL.blue, 220)}{box(1140, 440, 'Households', 'own resources', 0, COL.red, 220)}
+        {box(700, 176, 'Resource markets', 'labor, land, capital', 1, COL.axis)}{box(700, 704, 'Product markets', 'goods and services', 1, COL.axis)}
+      </g>}
+      captions={caps(41, [
+        ['Two groups', COL.body, 'A market economy has two main groups of decision-makers: households and businesses.'],
+        ['Two markets', COL.slate, 'They meet in two kinds of markets: one for resources and one for finished products.'],
+        ['Resources', R, 'Households supply labor, land, capital, and entrepreneurship. Businesses put them to work.'],
+        ['Products', R, 'Businesses turn those resources into goods and services, which go back to households.'],
+        ['Spending', M, 'Money moves the other way. Household spending becomes revenue for businesses.'],
+        ['Income', M, 'Businesses pay for the resources they use, and those payments are household income.'],
+        ['The big idea', COL.ink, 'The two flows never stop, because one person’s spending is always another person’s income.'],
+      ])}>
+      {rl(1010, 126, 'Resources', 'center', 2, 0.8, R)}{rl(390, 126, 'Resources', 'center', 2, 1.6, R)}
+      {rl(385, 754, 'Goods and services', 'center', 3, 0.8, R)}{rl(1015, 754, 'Goods and services', 'center', 3, 1.6, R)}
+      {rl(965, 654, 'Spending', 'center', 4, 0.8, DKG)}{rl(436, 654, 'Revenue', 'center', 4, 1.6, DKG)}
+      {rl(436, 228, 'Costs', 'center', 5, 0.8, DKG)}{rl(965, 228, 'Income', 'center', 5, 1.6, DKG)}
+    </Stage>
+  );
+}
+
+// ── CONSUMER AND PRODUCER SURPLUS ────────────────────────────────────────────
+function SceneSurplus() {
+  const t = useTime(), s = mainScale(1, 1), c = inn(t, 0, 0.8), e = show(t, 1), cs = show(t, 2), ps = show(t, 3), cut = inn(t, 5), dw = show(t, 6), q = 0.5 - 0.2 * cut;
+  return (
+    <Stage title="Consumer and Producer Surplus" xt="Quantity" yt="Price" svg={
+      <g>
+        {between(s, (x) => 1 - x, () => 0.5, 0, q, COL.red, 0.2 * cs)}{between(s, () => 0.5, (x) => x, 0, q, COL.blue, 0.2 * ps)}
+        {poly(s, [[0.3, 0.3], [0.3, 0.7], [0.5, 0.5]], COL.amber, 0.45 * dw)}
+        {ln(s, [0.01, 0.01], [0.96, 0.96], COL.blue, c)}{ln(s, [0.01, 0.99], [0.96, 0.04], COL.red, c)}
+        {gd(s, 0.5, 0.5, e)}{dot(s.X(0.5), s.Y(0.5), e)}
+        {cut > 0 && ln(s, [q, 0], [q, 1 - q], COL.ink, 1, { w: 4 })}
+      </g>}
+      captions={caps(43, [
+        ['The market', COL.body, 'Demand shows what buyers are willing to pay. Supply shows what it costs sellers to produce.'],
+        ['One price', COL.slate, 'In equilibrium, everyone trades at the same price, P*.'],
+        ['Consumer surplus', COL.red, 'Many buyers would have paid more than P*. The difference is their gain.'],
+        ['Producer surplus', COL.blue, 'Many sellers would have accepted less than P*. That difference is their gain.'],
+        ['Efficiency', COL.ink, 'At equilibrium, the two areas together are as large as they can be.'],
+        ['Too few trades', COL.amber, 'Now suppose something holds the quantity below Q*, such as a limit on sales.'],
+        ['Deadweight loss', COL.amber, 'The trades in this triangle never happen, even though buyers valued them above their cost.'],
+        ['The takeaway', COL.ink, 'Deadweight loss is value that nobody gets. It is how economists measure inefficiency.'],
+      ])}>
+      {curveName(s.X(0.96) + 14, s.Y(0.96), 'S', COL.blue, prog(c, 0.8, 1))}{curveName(s.X(0.96) + 14, s.Y(0.04) - 10, 'D', COL.red, prog(c, 0.8, 1))}
+      {tx(PL - 16, s.Y(0.5), 'P*', { align: 'right', o: e })}{tx(s.X(0.5), PB + 30, 'Q*', { o: e })}
+      {tx(s.X(0.135), s.Y(0.62), 'Consumer surplus', { o: cs, color: COL.red, size: 24 })}{tx(s.X(0.135), s.Y(0.38), 'Producer surplus', { o: ps, color: COL.blue, size: 24 })}
+      {tx(s.X(0.3), PB + 30, 'Limit', { o: prog(cut, 0.7, 1), color: COL.ink })}
+      {tx(s.X(0.56), s.Y(0.5), 'Deadweight loss', { o: dw, color: COL.amber, size: 25, align: 'left' })}
+    </Stage>
+  );
+}
+
+// ── EXTERNALITIES ────────────────────────────────────────────────────────────
+function SceneExternality({ neg }) {
+  const t = useTime(), s = mainScale(1, 1), c = inn(t, 0, 0.8), e = show(t, 1), so = inn(t, 2), ef = show(t, 3), dw = show(t, 4), fix = inn(t, 5), nw = show(t, 6), W = 0.26;
+  const X = neg ? 0.37 : 0.63, G = COL.green;
+  const sup = (k) => [[Math.max(0.03, 0), Math.max(0.03, 0) + k], [Math.min(0.96, 1 - k), Math.min(0.96, 1 - k) + k]];
+  const dem = (k) => [[Math.max(0.03, k), 1 + k - Math.max(0.03, k)], [Math.min(1, 0.96 + k), 1 + k - Math.min(1, 0.96 + k)]];
+  const S0 = sup(0), S1 = sup(W), D0 = dem(0), D1 = dem(W), mk = neg ? sup(W * fix) : dem(W * fix);
+  const curX = 0.5 + (X - 0.5) * fix, curY = 0.5 + 0.13 * fix;
+  const text = neg ? [
+    ['A market with pollution', COL.body, 'Demand shows the benefit to buyers. Supply shows only the costs the firm itself pays.'],
+    ['The market outcome', COL.slate, 'Left alone, the market produces Qₘ.'],
+    ['The full cost', COL.indigo, 'Production also harms people nearby. Adding that harm gives the marginal social cost, MSC.'],
+    ['The efficient quantity', G, 'Counting every cost, the best quantity is smaller, at Qₑ.'],
+    ['Overproduction', COL.amber, 'Each unit past Qₑ costs society more than it is worth. The triangle is the deadweight loss.'],
+    ['A tax', COL.ink, 'A tax equal to the harm makes the firm face the full cost, so supply shifts up to MSC.'],
+    ['The result', G, 'Output falls to the efficient level, and the price now reflects the true cost.'],
+    ['Keep in mind', COL.slate, 'The efficient amount of pollution is usually not zero. It is where added benefit equals added cost.'],
+  ] : [
+    ['A market with spillover benefits', COL.body, 'Think of vaccines. Demand shows only the benefit to the person who gets one.'],
+    ['The market outcome', COL.slate, 'Left alone, the market provides Qₘ.'],
+    ['The full benefit', COL.indigo, 'Each one also protects other people. Adding that gives the marginal social benefit, MSB.'],
+    ['The efficient quantity', G, 'Counting every benefit, the best quantity is larger, at Qₑ.'],
+    ['Underproduction', COL.amber, 'Units between Qₘ and Qₑ are worth more than they cost, but the market never provides them.'],
+    ['A subsidy', COL.ink, 'A subsidy to buyers equal to the outside benefit shifts demand up to MSB.'],
+    ['The result', G, 'The quantity rises to the efficient level.'],
+    ['The takeaway', COL.slate, 'Spillover costs lead to too much of a good. Spillover benefits lead to too little.'],
+  ];
+  return (
+    <Stage title={neg ? 'A Negative Externality' : 'A Positive Externality'} xt="Quantity" yt="Price" svg={
+      <g>
+        {neg ? poly(s, [[0.37, 0.63], [0.5, 0.5], [0.5, 0.76]], COL.amber, 0.45 * dw * (1 - fix)) : poly(s, [[0.63, 0.63], [0.5, 0.5], [0.5, 0.76]], COL.amber, 0.45 * dw * (1 - fix))}
+        {ln(s, S0[0], S0[1], COL.blue, c, { o: neg ? 1 - 0.55 * fix : 1 })}{ln(s, D0[0], D0[1], COL.red, c, { o: neg ? 1 : 1 - 0.55 * fix })}
+        {neg ? ln(s, S1[0], S1[1], COL.indigo, so, { dash: '10 9' }) : ln(s, D1[0], D1[1], COL.indigo, so, { dash: '10 9' })}
+        {fix > 0 && ln(s, mk[0], mk[1], neg ? COL.blue : COL.red)}
+        {gd(s, 0.5, 0.5, e * (1 - 0.55 * ef))}{gd(s, X, 0.63, ef * (fix > 0 ? 0.5 : 1), G)}
+        {fix > 0 && gd(s, curX, curY, 1)}{pip(s.X(X), s.Y(0.63), ef * (1 - fix), G)}{dot(s.X(curX), s.Y(curY), e)}
+        <g opacity={show(t, 5, 0.8)}>{vArrow(s.X(neg ? 0.2 : 0.8), s.Y(neg ? 0.2 : 0.2) - 6, s.Y(neg ? 0.46 : 0.46) + 8, COL.ink)}</g>
+        <g opacity={nw}>{hArrow(PB - 20, s.X(0.5), s.X(X) + (neg ? 6 : -6), G)}</g>
+      </g>}
+      captions={caps(43, text)}>
+      {curveName(s.X(0.96) + 14, s.Y(0.96), neg ? 'S' : 'S', COL.blue, prog(c, 0.8, 1) * (neg ? 1 - 0.45 * fix : 1))}
+      {curveName(s.X(0.96) + 14, s.Y(0.04) - 10, 'D', COL.red, prog(c, 0.8, 1) * (neg ? 1 : 1 - 0.45 * fix))}
+      {neg ? curveName(s.X(0.74) - 6, s.Y(1) - 22, 'MSC', COL.indigo, prog(so, 0.8, 1), 'center') : curveName(PR + 14, s.Y(0.26), 'MSB', COL.indigo, prog(so, 0.8, 1))}
+      {tx(s.X(0.5), PB + 30, subSym('Q', 'm'), { o: e, color: ef > 0.5 ? COL.faint : COL.slate })}{tx(s.X(X), PB + 30, subSym('Q', 'e'), { o: ef, color: G })}
+      {tx(PL - 16, s.Y(0.5), subSym('P', 'm'), { align: 'right', o: e, color: ef > 0.5 ? COL.faint : COL.slate })}{tx(PL - 16, s.Y(0.63), subSym('P', 'e'), { align: 'right', o: ef, color: G })}
+      {neg ? tx(s.X(0.515), s.Y(0.725), 'Deadweight loss', { align: 'left', o: dw * (1 - fix), color: COL.amber, size: 24 }) : tx(s.X(0.485), s.Y(0.725), 'Deadweight loss', { align: 'right', o: dw * (1 - fix), color: COL.amber, size: 24 })}
+      {neg ? tx(s.X(0.2) - 14, s.Y(0.33) - 6, 'Tax', { align: 'right', o: show(t, 5, 0.8), color: COL.ink, size: 25 }) : tx(s.X(0.8) - 14, s.Y(0.13), 'Subsidy', { align: 'right', o: show(t, 5, 0.8), color: COL.ink, size: 25 })}
+    </Stage>
+  );
+}
+const SceneNegExt = () => SceneExternality({ neg: true });
+const ScenePosExt = () => SceneExternality({ neg: false });
+
+// ── ELASTICITY AND TOTAL REVENUE ─────────────────────────────────────────────
+// P = 10 - Q, so revenue = P(10 - P): 9 at $9, 25 at $5, 9 at $1.
+function SceneElasticRevenue() {
+  const t = useTime(), A = scaleFor(215, 215, 400, 420, 10.6, 10.6), B = scaleFor(785, 215, 400, 420, 10.6, 28);
+  const ax = io(t, 0.6, 1.8), d = inn(t, 0, 1.2), r = show(t, 1), m1 = io(t, bt(2), bt(2) + 3.6), m2 = io(t, bt(4), bt(4) + 3.6), p = 9 - 4 * m1 - 4 * m2, q = 10 - p;
+  const f = (x) => x * (10 - x), hx = Math.max(1, q);
+  return (
+    <Stage title="Elasticity and Total Revenue" svg={
+      <g>
+        {panelAxes(A, ax)}{panelAxes(B, ax)}
+        {rectOn(A, 0, 0, q, p, COL.green, 0.2 * r)}
+        {ln(A, [0, 10], [5, 5], COL.indigo, clamp(d * 2, 0, 1))}{ln(A, [5, 5], [10, 0], COL.amber, clamp(d * 2 - 1, 0, 1))}
+        {gd(A, q, p, r)}{pip(A.X(q), A.Y(p), r)}
+        <Trace s={B} f={f} x0={0} x1={10} color={COL.faint} p={show(t, 6)} w={3} />
+        {t >= bt(1) && <Trace s={B} f={f} x0={1} x1={hx + 0.001} color={COL.green} />}{gd(B, q, f(q), r)}{pip(B.X(q), B.Y(f(q)), r)}
+      </g>}
+      captions={caps(43, [
+        ['Demand', COL.body, 'Here is a demand curve. At $9, buyers want 1 unit. At $1, they want 9.'],
+        ['Total revenue', COL.green, 'Total revenue is price times quantity, the shaded rectangle. At $9 it is just $9.'],
+        ['Cut the price', COL.indigo, 'Lower the price toward $5. The gain in quantity outweighs the lower price, so revenue rises.'],
+        ['Elastic', COL.indigo, 'On the upper half, demand is elastic: price and revenue move in opposite directions.'],
+        ['Keep cutting', COL.amber, 'Below $5, each price cut brings in too few extra sales, so revenue falls.'],
+        ['Inelastic', COL.amber, 'On the lower half, demand is inelastic: price and revenue move in the same direction.'],
+        ['The peak', COL.green, 'Revenue peaks at $25, in the middle, where demand is unit elastic.'],
+        ['The takeaway', COL.ink, 'Slope is not elasticity. This line has one slope, but its elasticity changes at every point.'],
+      ])}>
+      {[[A, 'Demand', 'Price', 'Quantity'], [B, 'Total revenue', 'Revenue', 'Quantity']].map(([s, h, y, x], k) => (
+        <React.Fragment key={k}>{tx(s.L + s.W / 2, 128, h, { size: 26, o: ax, color: COL.ink })}{tx(s.L + 14, 178, y, { size: 21, weight: 700, align: 'left', color: COL.body, o: ax })}
+          {tx(s.R + 26, s.B + 66, x, { size: 21, weight: 700, align: 'right', color: COL.body, o: ax })}</React.Fragment>))}
+      {tx(A.L - 14, A.Y(p), '$' + Math.round(p), { align: 'right', o: r })}{tx(A.X(q), A.B + 28, String(Math.round(q)), { o: r })}{tx(B.X(q), B.B + 28, String(Math.round(q)), { o: r })}
+      {tx(B.L - 14, B.Y(f(q)), '$' + Math.round(f(q)), { align: 'right', o: r, color: COL.green })}
+      {tx(A.X(2.5) + 22, A.Y(7.5) - 18, 'Elastic', { align: 'left', o: show(t, 3), color: COL.indigo, size: 25 })}{tx(A.X(7.5) + 16, A.Y(2.5) - 22, 'Inelastic', { align: 'left', o: show(t, 5), color: COL.amber, size: 25 })}
+      {tx(A.X(5) + 18, A.Y(5) - 20, 'Unit elastic', { align: 'left', o: show(t, 6), color: DKG, size: 24 })}{tx(B.X(5), B.Y(25) - 28, 'Peak: $25', { o: show(t, 6), color: DKG, size: 25 })}
+    </Stage>
+  );
+}
+
+// ── SUPPLY ELASTICITY OVER TIME ──────────────────────────────────────────────
+function SceneSupplyTime() {
+  const t = useTime(), s = mainScale(1, 1), d = inn(t, 0, 0.8), e = show(t, 1), v = inn(t, 1), sh = inn(t, 2), a = inn(t, 3), sr = inn(t, 4), lr = inn(t, 5), k = 0.26;
+  const pts = [[0.5, 0.76, show(t, 3, 0.8), COL.amber, 'P₁'], [0.63, 0.63, show(t, 4, 1.4), COL.indigo, 'P₂'], [0.7, 0.56, show(t, 5, 1.4), COL.green, 'P₃']];
+  return (
+    <Stage title="Supply Becomes More Elastic over Time" xt="Quantity" yt="Price" svg={
+      <g>
+        {ln(s, [0.03, 0.97], [0.96, 0.04], COL.red, d, { o: 1 - 0.6 * sh, dash: sh > 0.05 ? '2 12' : undefined })}
+        {sh > 0 && ln(s, [Math.max(0.03, k * sh + 0.03), Math.min(0.97, 1 + k * sh - 0.03)], [Math.min(1, 0.96 + k * sh), 1 + k * sh - Math.min(1, 0.96 + k * sh)], COL.red)}
+        {ln(s, [0.5, 0], [0.5, 0.95], COL.amber, v)}{ln(s, [0.08, 0.08], [0.92, 0.92], COL.indigo, sr)}{ln(s, [0.05, 0.365], [0.97, 0.641], COL.green, lr)}
+        {gd(s, 0.5, 0.5, e)}{dot(s.X(0.5), s.Y(0.5), e)}
+        {pts.map(([x, y, o, c], i) => <g key={i}>{gd(s, x, y, o, c)}{pip(s.X(x), s.Y(y), o, c)}</g>)}
+      </g>}
+      captions={caps(38, [
+        ['Demand', COL.body, 'Picture the market for fresh tomatoes at a farmers’ market.'],
+        ['Right now', COL.amber, 'This morning, the harvest is already picked. The quantity cannot change, so supply is vertical.'],
+        ['Demand jumps', COL.red, 'Suddenly, more people want tomatoes, and demand shifts right.'],
+        ['Market period', COL.amber, 'Sellers cannot bring more today, so the whole adjustment is in price, which jumps to P₁.'],
+        ['Short run', COL.indigo, 'Over the next few months, growers add labor and fertilizer. Quantity rises and price eases to P₂.'],
+        ['Long run', COL.green, 'In time, growers plant more land and new growers enter. Quantity rises again and price falls to P₃.'],
+        ['The takeaway', COL.ink, 'The more time producers have, the more elastic supply is, and the less the price has to move.'],
+      ])}>
+      {curveName(s.X(0.96) + 14, s.Y(0.04) - 10, sh > 0 ? 'D₀' : 'D', COL.red, prog(d, 0.8, 1) * (1 - 0.45 * sh))}{curveName(PR + 14, s.Y(0.26), 'D₁', COL.red, prog(sh, 0.8, 1))}
+      {tx(s.X(0.5), s.Y(0.95) - 22, 'Market period', { o: prog(v, 0.8, 1), color: COL.amber, size: 24 })}{tx(s.X(0.92) + 10, s.Y(0.92) - 14, 'Short run', { o: prog(sr, 0.8, 1), color: COL.indigo, size: 24, align: 'left' })}
+      {tx(s.X(0.97) + 12, s.Y(0.641) - 8, 'Long run', { o: prog(lr, 0.8, 1), color: DKG, size: 24, align: 'left' })}
+      {tx(PL - 16, s.Y(0.5) + 6, 'P₀', { align: 'right', o: e })}{tx(s.X(0.5), PB + 30, 'Q₀', { o: e })}
+      {pts.map(([x, y, o, c, l], i) => <React.Fragment key={i}>{tx(PL - 16, s.Y(y), l, { align: 'right', o, color: c })}{i > 0 && tx(s.X(x), PB + 30, i === 1 ? 'Q₂' : 'Q₃', { o, color: c })}</React.Fragment>)}
+    </Stage>
+  );
+}
+
+// ── TOTAL AND MARGINAL (utility and production share this) ───────────────────
+function TotalMarginal({ title, marg, ymT, ymM, x, hA, hB, captions, turn, note, start = 1 }) {
+  const t = useTime(), n = marg.length, A = scaleFor(215, 215, 400, 420, n + 0.4, ymT), B = scaleFor(785, 215, 400, 420, n + 0.4, ymM), ax = io(t, 0.6, 1.8);
+  const cum = marg.reduce((v, m) => v.concat(v[v.length - 1] + m), [0]);
+  const at = (i) => (i < 1 ? bt(start) + 0.2 : i < 2 ? bt(start + 1) + 0.2 : bt(start + 2) + 0.2 + (i - 2) * 1.15);
+  return (
+    <Stage title={title} captions={captions} svg={
+      <g>
+        {panelAxes(A, ax)}{panelAxes(B, ax)}
+        {marg.map((m, i) => { const p = io(t, at(i), at(i) + 0.9); return (
+          <g key={i}>
+            {ln(A, [i, cum[i]], [i + 1, cum[i + 1]], COL.blue, p)}{pip(A.X(i + 1), A.Y(cum[i + 1]), prog(p, 0.9, 1), COL.blue)}
+            <rect x={A.X(i + 1) - 2.5} y={A.Y(cum[i + 1])} width={5} height={Math.max(0, A.Y(cum[i]) - A.Y(cum[i + 1]))} fill={i >= turn ? COL.amber : COL.green} opacity={0.75 * prog(p, 0.9, 1)} />
+            <rect x={B.X(i + 0.62)} y={B.Y(m * p)} width={B.X(0.76) - B.X(0)} height={B.B - B.Y(m * p)} rx={4} fill={i >= turn ? COL.amber : COL.green} opacity={0.8} />
+          </g>); })}
+      </g>}>
+      {[[A, hA], [B, hB]].map(([s, h], k) => (
+        <React.Fragment key={k}>{tx(s.L + s.W / 2, 134, h, { size: 26, o: ax, color: COL.ink })}{tx(s.R + 26, s.B + 66, x, { size: 21, weight: 700, align: 'right', color: COL.body, o: ax })}
+          {marg.map((m, i) => <React.Fragment key={i}>{tx(s.X(i + 1), s.B + 28, String(i + 1), { size: 23, o: prog(t, at(i), at(i) + 0.5) })}</React.Fragment>)}</React.Fragment>))}
+      {marg.map((m, i) => <React.Fragment key={i}>
+        {tx(B.X(i + 1), B.Y(Math.max(m, 0)) - 20, '+' + m, { size: 23, o: prog(t, at(i) + 0.7, at(i) + 1.1), color: i >= turn ? COL.amber : DKG })}
+        {tx(A.X(i + 1) - 10, A.Y(cum[i + 1]) - 26, String(cum[i + 1]), { size: 22, align: 'center', o: prog(t, at(i) + 0.7, at(i) + 1.1), color: COL.blue })}</React.Fragment>)}
+      {note && tx(B.X(note[0]), B.Y(note[1]), note[2], { size: 23, color: COL.amber, o: show(t, note[3]) })}
+    </Stage>
+  );
+}
+const SceneUtility = () => TotalMarginal({
+  title: 'Diminishing Marginal Utility', marg: [10, 8, 6, 3, 1, 0], ymT: 33, ymM: 12.5, x: 'Slices of pizza', hA: 'Total utility', hB: 'Marginal utility', turn: 1,
+  captions: caps(38, [
+    ['Pizza night', COL.body, 'Utility is satisfaction. Suppose we could count it in points, slice by slice.'],
+    ['The first slice', COL.green, 'You are hungry, and the first slice is great. It adds 10 points.'],
+    ['The second slice', COL.amber, 'The second is still good, but it adds only 8. Total utility is now 18.'],
+    ['And so on', COL.amber, 'Every slice adds less than the one before. By the sixth, you get nothing more from it.'],
+    ['Total vs. marginal', COL.blue, 'Total utility keeps rising as long as marginal utility is positive, but it rises more slowly.'],
+    ['The law', COL.ink, 'This is the law of diminishing marginal utility.'],
+    ['Why it matters', COL.red, 'If each slice is worth less to you, you will buy another only at a lower price. Demand slopes down.'],
+  ]) });
+const SceneReturns = () => TotalMarginal({
+  title: 'The Law of Diminishing Returns', marg: [8, 12, 16, 13, 9, 5, 1], ymT: 74, ymM: 19, x: 'Workers', hA: 'Total product', hB: 'Marginal product', turn: 3, note: [5.6, 16.4, 'Diminishing returns', 4],
+  captions: caps(38, [
+    ['A small bakery', COL.body, 'The kitchen and ovens are fixed. The only way to bake more today is to add workers.'],
+    ['One worker', COL.green, 'One worker does every job alone and bakes 8 cakes a day.'],
+    ['A second worker', COL.green, 'With two, they can split up the work. The second adds 12 more cakes.'],
+    ['More workers', COL.slate, 'The third adds 16. After that, each new worker adds less than the one before.'],
+    ['Diminishing returns', COL.amber, 'The kitchen is getting crowded, and people are waiting for the same ovens.'],
+    ['A common mistake', COL.ink, 'Later workers are not worse at the job. They just have less equipment to work with.'],
+    ['Why it matters', COL.red, 'When each worker adds less output, each extra cake costs more. This is why marginal cost rises.'],
+  ]) });
+
+// ── UTILITY-MAXIMIZING RULE ──────────────────────────────────────────────────
+// Same prices and budget as the Budget Line scene: popcorn $4, coke $2, $24 to spend.
+function SceneUtilityRule() {
+  const t = useTime(), A = scaleFor(215, 235, 400, 400, 5.4, 12.5), B = scaleFor(785, 235, 400, 400, 8.4, 12.5), ax = io(t, 0.6, 1.8);
+  const pop = [10, 8, 6, 4, 2], cok = [11, 10, 9, 8, 7, 6, 5, 4];
+  const buy = [['c', 0], ['p', 0], ['c', 1], ['c', 2], ['p', 1], ['c', 3], ['c', 4], ['p', 2], ['c', 5]];
+  const when = [bt(3), bt(4), bt(4) + 1.6, bt(5), bt(5) + 1.1, bt(5) + 2.2, bt(5) + 3.3, bt(6), bt(6) + 1.4];
+  const got = (g, i) => { const k = buy.findIndex((b) => b[0] === g && b[1] === i); return k < 0 ? 0 : prog(t, when[k], when[k] + 0.5); };
+  const spent = buy.reduce((v, b, k) => v + (t >= when[k] ? (b[0] === 'p' ? 4 : 2) : 0), 0), bars = show(t, 1), eq = show(t, 7);
+  const group = (s, arr, g, c) => arr.map((m, i) => (
+    <g key={i}><rect x={s.X(i + 0.58)} y={s.Y(m * bars)} width={s.X(0.84) - s.X(0)} height={s.B - s.Y(m * bars)} rx={4} fill={COL.faint} opacity={0.3} />
+      <rect x={s.X(i + 0.58)} y={s.Y(m)} width={s.X(0.84) - s.X(0)} height={s.B - s.Y(m)} rx={4} fill={c} opacity={0.75 * got(g, i)} /></g>));
+  return (
+    <Stage title="The Utility-Maximizing Rule" svg={
+      <g>
+        {panelAxes(A, ax)}{panelAxes(B, ax)}{group(A, pop, 'p', COL.amber)}{group(B, cok, 'c', COL.red)}
+        {ln(A, [0, 6], [5.3, 6], COL.green, eq, { w: 4, dash: '10 9' })}{ln(B, [0, 6], [8.3, 6], COL.green, eq, { w: 4, dash: '10 9' })}
+      </g>}
+      captions={caps(46, [
+        ['Movie snacks', COL.body, 'You have $24. Popcorn costs $4 and a coke costs $2. How should you spend it?'],
+        ['Bang for your buck', COL.slate, 'Divide each item’s marginal utility by its price. The bars show utility per dollar.'],
+        ['The strategy', COL.ink, 'Always buy whatever gives you the most utility for your next dollar.'],
+        ['First pick', COL.red, 'The first coke offers 11 per dollar. Popcorn offers 10. Buy the coke.'],
+        ['A tie', COL.amber, 'Now the first popcorn and second coke both give 10 per dollar, so buy both.'],
+        ['Keep going', COL.slate, 'Keep choosing the tallest bar that is left.'],
+        ['The last dollars', COL.slate, 'The third popcorn and sixth coke use up the $24.'],
+        ['The rule', COL.green, 'The last dollar spent on each good gives the same utility: 6. No other mix does better.'],
+        ['If a price falls', COL.ink, 'If popcorn got cheaper, its utility per dollar would rise, and you would buy more of it.'],
+      ])}>
+      {[[A, 'Popcorn, $4 each', 'Tubs', 5], [B, 'Coke, $2 each', 'Cups', 8]].map(([s, h, x, n], k) => (
+        <React.Fragment key={k}>{tx(s.L + s.W / 2, 128, h, { size: 26, o: ax, color: COL.ink })}{tx(s.L + 14, 196, 'Utility per dollar', { size: 21, weight: 700, align: 'left', color: COL.body, o: ax })}
+          {tx(s.R + 26, s.B + 66, x, { size: 21, weight: 700, align: 'right', color: COL.body, o: ax })}
+          {Array.from({ length: n }, (_, i) => <React.Fragment key={i}>{tx(s.X(i + 1), s.B + 28, String(i + 1), { size: 22, o: bars })}{tx(s.X(i + 1), s.Y((k ? cok : pop)[i]) - 18, String((k ? cok : pop)[i]), { size: 22, o: bars })}</React.Fragment>)}
+        </React.Fragment>))}
+      {tx(700, 758, `Money left: $${24 - spent}`, { size: 27, o: show(t, 2), color: spent === 24 ? DKG : COL.ink })}
+    </Stage>
+  );
+}
+
+// ── SHORT-RUN COST CURVES ────────────────────────────────────────────────────
+function SceneCosts() {
+  const t = useTime(), s = mainScale(10.8, 31), f = inn(t, 1), v = inn(t, 2), a = inn(t, 3), m = inn(t, 4), x1 = show(t, 5), x2 = show(t, 5, 1.6);
+  return (
+    <Stage title="Short-Run Cost Curves" xt="Quantity" yt="Cost per unit" svg={
+      <g>
+        <Trace s={s} f={(q) => FCOST / q} x0={1.75} x1={10.3} color={COL.faint} p={f} /><Trace s={s} f={cAVC} x0={0.4} x1={10.3} color={COL.indigo} p={v} />
+        <Trace s={s} f={cATC} x0={2.45} x1={10.3} color={COL.blue} p={a} /><Trace s={s} f={cMC} x0={0.4} x1={10.3} color={COL.red} p={m} />
+        {gd(s, 6, 6.8, x1, COL.indigo, 'v')}{gd(s, 8, 14, x2, COL.blue, 'v')}{pip(s.X(6), s.Y(6.8), x1, COL.indigo)}{pip(s.X(8), s.Y(14), x2, COL.blue)}
+        <g opacity={show(t, 6, 0, bt(7))}>{between(s, cATC, cMC, 2.45, 8, COL.green, 0.13)}</g><g opacity={show(t, 7)}>{between(s, cMC, cATC, 8, 10.3, COL.amber, 0.22)}</g>
+      </g>}
+      captions={caps(44, [
+        ['Costs per unit', COL.body, 'These curves show what each unit costs at different levels of output.'],
+        ['Average fixed cost', COL.body, 'Fixed costs are spread over more units as output grows, so AFC keeps falling.'],
+        ['Average variable cost', COL.indigo, 'AVC falls at first, then rises once diminishing returns set in.'],
+        ['Average total cost', COL.blue, 'Add the two together to get ATC. The gap between ATC and AVC is AFC.'],
+        ['Marginal cost', COL.red, 'MC is the cost of making one more unit. It dips, then climbs.'],
+        ['The key crossing', COL.ink, 'MC crosses both AVC and ATC at their lowest points. That is not a coincidence.'],
+        ['MC below average', COL.green, 'When the next unit costs less than the average, it pulls the average down.'],
+        ['MC above average', COL.amber, 'When the next unit costs more, it pulls the average up. Grades work the same way.'],
+      ])}>
+      {curveName(s.X(10.3) + 12, s.Y(FCOST / 10.3), 'AFC', COL.body, prog(f, 0.85, 1))}{curveName(s.X(10.3) + 12, s.Y(cAVC(10.3)), 'AVC', COL.indigo, prog(v, 0.85, 1))}
+      {curveName(s.X(10.3) + 12, s.Y(cATC(10.3)), 'ATC', COL.blue, prog(a, 0.85, 1))}{curveName(s.X(10.3) + 12, s.Y(cMC(10.3)), 'MC', COL.red, prog(m, 0.85, 1))}
+      {tx(s.X(6), PB + 30, 'Lowest AVC', { size: 21, o: x1, color: COL.indigo })}{tx(s.X(8) + 10, PB + 30, 'Lowest ATC', { size: 21, o: x2, color: COL.blue })}
+    </Stage>
+  );
+}
+
+// ── LONG-RUN AVERAGE TOTAL COST ──────────────────────────────────────────────
+function SceneScale() {
+  const t = useTime(), s = mainScale(11, 16), L = (x) => 5.5 + (x < 4 ? 0.85 * (4 - x) ** 2 : x > 7 ? 0.62 * (x - 7) ** 2 : 0), dL = (x) => (x < 4 ? -1.7 * (4 - x) : x > 7 ? 1.24 * (x - 7) : 0);
+  const plants = [[1.3, 0.75], [2.4, 1], [4, 1.3], [5.5, 1.3], [7, 1.3], [8.6, 1.1], [9.9, 0.8]], lr = inn(t, 3);
+  const z = (a, b, c, k) => <rect x={s.X(a)} y={PT - 10} width={s.X(b) - s.X(a)} height={PB - PT + 10} fill={c} opacity={0.1 * show(t, k)} />;
+  return (
+    <Stage title="Economies and Diseconomies of Scale" xt="Quantity" yt="Average total cost" svg={
+      <g>
+        {z(0.5, 4, COL.green, 4)}{z(4, 7, COL.blue, 5)}{z(7, 10.6, COL.amber, 6)}
+        {plants.map(([c, w], i) => <g key={i} opacity={1 - 0.35 * lr}><Trace s={s} f={(x) => L(c) + dL(c) * (x - c) + 2.4 * (x - c) ** 2} x0={c - w * 0.85} x1={c + w} color={i < 1 ? COL.indigo : COL.faint} w={4} p={i < 1 ? inn(t, 1) : inn(t, 2, (i - 1) * 0.35)} /></g>)}
+        <Trace s={s} f={L} x0={0.75} x1={10.5} color={COL.blue} p={lr} w={6} />
+      </g>}
+      captions={caps(39, [
+        ['The long run', COL.body, 'In the long run, a firm can choose any size of plant. How does size affect cost?'],
+        ['A small plant', COL.indigo, 'Each plant has its own short-run cost curve. This one is small and expensive to run.'],
+        ['Many choices', COL.body, 'Larger plants have curves of their own.'],
+        ['The long-run curve', COL.blue, 'The long-run curve traces the lowest cost of making each quantity, using the best plant for it.'],
+        ['Economies of scale', DKG, 'At first, getting bigger lowers cost, thanks to specialization and better equipment.'],
+        ['Constant returns', COL.blue, 'Over a middle range, size makes little difference to cost.'],
+        ['Diseconomies of scale', COL.amber, 'Eventually a firm is so large that it is hard to manage, and cost per unit rises.'],
+      ])}>
+      {curveName(s.X(10.5) + 12, s.Y(L(10.5)) + 4, 'LRATC', COL.blue, prog(lr, 0.85, 1))}
+      {tx(s.X(2.25), PB + 30, 'Economies of scale', { size: 23, o: show(t, 4), color: DKG })}{tx(s.X(5.5), PB + 30, 'Constant returns', { size: 23, o: show(t, 5), color: COL.blue })}{tx(s.X(8.75), PB + 30, 'Diseconomies of scale', { size: 23, o: show(t, 6), color: COL.amber })}
+    </Stage>
+  );
+}
+
+// ── PURE COMPETITION: ONE FIRM ───────────────────────────────────────────────
+function SceneCompFirm() {
+  const t = useTime(), s = mainScale(10.8, 31), ml = inn(t, 1), m = inn(t, 2), q0 = show(t, 3), a = inn(t, 4), d5 = inn(t, 5), d6 = inn(t, 6), d7 = inn(t, 7), v = inn(t, 6);
+  const P = 20 - 6 * d5 - 4 * d6 - 4.6 * d7, shut = P < 6.8, q = shut ? 6 : qForMC(P), c = cATC(q), on = q0 * (shut ? 0 : 1), pr = show(t, 4, 1.4);
+  const lab = P > c + 0.3 ? 'Profit' : P < c - 0.3 ? 'Loss' : '';
+  return (
+    <Stage title="Pure Competition · Profit, Loss, and Shutdown" xt="Quantity" yt="Price and cost" svg={
+      <g>
+        {rectOn(s, 0, Math.min(P, c), q, Math.max(P, c), P > c ? COL.green : COL.amber, 0.24 * pr * (shut ? 0 : 1))}
+        <Trace s={s} f={cMC} x0={0.4} x1={10.3} color={COL.blue} p={m} /><Trace s={s} f={cATC} x0={2.45} x1={10.3} color={COL.indigo} p={a} /><Trace s={s} f={cAVC} x0={0.4} x1={10.3} color={COL.faint} p={v} />
+        {ln(s, [0, P], [10.6, P], COL.red, ml, { cap: 'butt' })}
+        {on > 0 && gd(s, q, P, on, COL.slate, 'v')}{on > 0 && pip(s.X(q), s.Y(c), pr, COL.indigo)}{on > 0 && dot(s.X(q), s.Y(P), on)}
+        {pip(s.X(6), s.Y(6.8), show(t, 7), COL.amber)}
+      </g>}
+      captions={caps(42, [
+        ['One small firm', COL.body, 'In pure competition, each firm is one of many selling the same product.'],
+        ['Price taker', COL.red, 'It can sell all it wants at the market price, so its demand is flat, and price equals MR.'],
+        ['Marginal cost', COL.blue, 'Marginal cost shows what each additional unit costs to make.'],
+        ['How much to produce?', COL.ink, 'Produce up to where MR = MC. Any unit past that costs more than it brings in.'],
+        ['Profit', COL.green, 'Price is above ATC here, so the firm earns an economic profit: the shaded box.'],
+        ['Break-even', COL.slate, 'If the price falls to the lowest ATC, economic profit is zero. That is a normal profit.'],
+        ['A loss, but stay open', COL.amber, 'At a lower price the firm loses money, but it still covers its variable costs. It keeps operating.'],
+        ['Shut down', COL.ink, 'Below the lowest AVC, it loses less by producing nothing. That point is the shutdown point.'],
+      ])}>
+      {curveName(s.X(10.6) + 12, s.Y(P), 'P = MR', COL.red, prog(ml, 0.85, 1))}{curveName(s.X(10.3) + 12, s.Y(cMC(10.3)) - 4, 'MC', COL.blue, prog(m, 0.85, 1))}
+      {curveName(s.X(9.95), s.Y(cATC(9.95)) - 28, 'ATC', COL.indigo, prog(a, 0.85, 1) * (P > 14.5 && P < 17.5 ? 0 : 1), 'center')}{curveName(s.X(1.1), s.Y(cAVC(1.1)) + 4 - 26, 'AVC', COL.body, prog(v, 0.85, 1), 'left')}
+      {tx(PL - 16, s.Y(P), 'P', { align: 'right', o: ml, color: COL.red })}{tx(s.X(q), PB + 30, 'Q', { o: on })}
+      {tx(s.X(2.2), (s.Y(P) + s.Y(c)) / 2, lab, { o: pr * (shut ? 0 : 1), color: lab === 'Profit' ? DKG : COL.amber, size: 28 })}
+      {tx(s.X(5.4), s.Y(6.8) - 75, 'Shutdown point', { o: show(t, 7), color: COL.amber, size: 24 })}{tx(PL + 24, s.Y(P) + 26, 'Q = 0', { o: shut ? prog(d7, 0.9, 1) : 0, align: 'left' })}
+    </Stage>
+  );
+}
+
+// ── PURE COMPETITION: LONG RUN ───────────────────────────────────────────────
+function SceneCompLong() {
+  const t = useTime(), A = scaleFor(215, 215, 400, 420, 10.6, 28), B = scaleFor(785, 215, 400, 420, 10.6, 28), ax = io(t, 0.6, 1.8);
+  const c = inn(t, 0, 1.4), e = show(t, 1), f = inn(t, 1), pr = show(t, 2), en = io(t, bt(4), bt(4) + 3.8), P = 20 - 6 * en, xm = 4 + 4 * en, q = qForMC(P), b = 14 - 12 * en, G = COL.green;
+  const sl = (k) => { const x0 = Math.max(0, (1 - k) / 1.5), x1 = Math.min(10, (27 - k) / 1.5); return [[x0, k + 1.5 * x0], [x1, k + 1.5 * x1]]; }, S0 = sl(14), S1 = sl(b);
+  return (
+    <Stage title="Pure Competition in the Long Run" svg={
+      <g>
+        {panelAxes(A, ax)}{panelAxes(B, ax)}
+        {rectOn(B, 0, cATC(q), q, P, G, 0.25 * pr)}
+        {ln(A, [0.3, 25.55], [10.2, 10.7], COL.red, c)}{ln(A, S0[0], S0[1], COL.blue, c, { o: 1 - 0.6 * en, dash: en > 0.05 ? '2 12' : undefined })}{en > 0 && ln(A, S1[0], S1[1], COL.blue)}
+        <line x1={A.L} x2={B.X(10.3)} y1={A.Y(P)} y2={A.Y(P)} stroke={COL.slate} strokeWidth={2.5} strokeDasharray="6 8" opacity={e} />
+        {gd(A, xm, P, e, COL.slate, 'v')}{pip(A.X(xm), A.Y(P), e)}
+        <Trace s={B} f={cMC} x0={0.4} x1={10.1} color={COL.blue} p={f} /><Trace s={B} f={cATC} x0={2.8} x1={10.2} color={COL.indigo} p={f} />
+        {ln(B, [0, P], [10.3, P], COL.red, f, { cap: 'butt', w: 4 })}{gd(B, q, P, e, COL.slate, 'v')}{pip(B.X(q), B.Y(P), e)}
+      </g>}
+      captions={caps(39, [
+        ['Market and firm', COL.body, 'The market on the left sets the price. One small firm on the right takes that price as given.'],
+        ['The short run', COL.red, 'At this price, the firm produces where price equals marginal cost.'],
+        ['Economic profit', G, 'Price is above average total cost, so the firm earns an economic profit.'],
+        ['Others notice', COL.amber, 'Entry is free, so the profit attracts new firms to the industry.'],
+        ['Entry', COL.blue, 'As firms enter, market supply shifts right and the price falls. Each firm’s profit shrinks.'],
+        ['Long-run equilibrium', COL.ink, 'Entry stops when economic profit reaches zero. Price equals the lowest ATC.'],
+        ['The reverse', COL.slate, 'Losses work the other way: firms leave, supply falls, and the price rises until losses end.'],
+      ])}>
+      {[[A, 'The market'], [B, 'One firm']].map(([s, h], k) => (<React.Fragment key={k}>{tx(s.L + s.W / 2, 128, h, { size: 26, o: ax, color: COL.ink })}{tx(s.L + 14, 178, k ? 'Price and cost' : 'Price', { size: 21, weight: 700, align: 'left', color: COL.body, o: ax })}
+        {tx(s.R + 26, s.B + 66, 'Quantity', { size: 21, weight: 700, align: 'right', color: COL.body, o: ax })}</React.Fragment>))}
+      {curveName(A.X(10.2) + 8, A.Y(10.7) + 6, 'D', COL.red, prog(c, 0.8, 1))}{curveName(A.X(S0[1][0]) + 8, A.Y(S0[1][1]) - 4, en > 0 ? 'S₀' : 'S', COL.blue, prog(c, 0.8, 1) * (1 - 0.45 * en))}{curveName(A.X(10) + 10, A.Y(17) - 6, 'S₁', COL.blue, prog(en, 0.9, 1))}
+      {tx(A.L - 14, A.Y(P), 'P', { align: 'right', o: e })}{tx(B.X(q), B.B + 28, 'q', { o: e })}{tx(A.X(xm), A.B + 28, 'Q', { o: e })}
+      {curveName(B.X(10.1) + 8, B.Y(cMC(10.1)) + 2, 'MC', COL.blue, prog(f, 0.85, 1))}{curveName(B.X(2.9) + 14, B.Y(cATC(2.9)) - 2, 'ATC', COL.indigo, prog(f, 0.85, 1))}
+      {tx(B.X(1.75), (B.Y(P) + B.Y(cATC(q))) / 2, 'Profit', { o: pr * (1 - prog(en, 0.3, 0.6)), color: DKG, size: 24 })}{tx(B.X(4.2), B.Y(14) + 28, 'Zero economic profit', { o: show(t, 5), color: DKG, size: 22 })}
+    </Stage>
+  );
+}
+
+// ── MONOPOLY ─────────────────────────────────────────────────────────────────
+// D: P = 30 - 2Q. MR = MC at Q = 5.87 (P = 18.25). P = MC at Q = 8, P = 14.
+const MQ = (0.8 + Math.sqrt(0.64 + 38.4)) / 1.2;
+function SceneMonopoly() {
+  const t = useTime(), s = mainScale(11.4, 32), D = (q) => 30 - 2 * q, d = inn(t, 0, 1), mr = inn(t, 1), mc = inn(t, 2), q0 = show(t, 2, 1.8), p0 = show(t, 3), at = inn(t, 4), pr = show(t, 4, 1.5), cp = show(t, 5), dw = show(t, 6), P = D(MQ);
+  return (
+    <Stage title="How a Monopoly Sets Price and Output" xt="Quantity" yt="Price and cost" svg={
+      <g>
+        {rectOn(s, 0, cATC(MQ), MQ, P, COL.green, 0.24 * pr * (1 - 0.6 * cp))}{between(s, D, cMC, MQ, 8, COL.amber, 0.45 * dw)}
+        {ln(s, [0.3, 29.4], [11.2, 7.6], COL.red, d)}{ln(s, [0.3, 28.8], [7.5, 0], COL.indigo, mr)}
+        <Trace s={s} f={cMC} x0={0.4} x1={10.4} color={COL.blue} p={mc} /><Trace s={s} f={cATC} x0={2.35} x1={10.8} color={COL.faint} p={at} />
+        {gd(s, MQ, P, p0)}{gd(s, MQ, cMC(MQ), q0, COL.slate, 'v')}{pip(s.X(MQ), s.Y(cMC(MQ)), q0, COL.indigo)}{gd(s, 8, 14, cp, COL.green)}{pip(s.X(8), s.Y(14), cp, COL.green)}{dot(s.X(MQ), s.Y(P), p0)}
+      </g>}
+      captions={caps(43, [
+        ['The whole market', COL.body, 'A monopoly is the only seller, so it faces the entire downward-sloping demand curve.'],
+        ['Marginal revenue', COL.indigo, 'To sell one more unit, it must lower the price on every unit. So MR falls below demand.'],
+        ['Step 1: quantity', COL.blue, 'Like any firm, it produces where MR = MC. That sets the quantity, Qₘ.'],
+        ['Step 2: price', COL.red, 'Then go up to the demand curve to find the most buyers will pay for that quantity: Pₘ.'],
+        ['Profit', COL.green, 'Price is above ATC here, so the monopoly earns an economic profit.'],
+        ['Compared with competition', COL.green, 'With price equal to marginal cost, output would be higher, at Qc, and the price lower, at Pc.'],
+        ['Deadweight loss', COL.amber, 'Units between Qₘ and Qc are worth more than they cost, but they never get made.'],
+        ['A common mistake', COL.ink, 'Do not read the price where MR crosses MC. Always go up to the demand curve.'],
+      ])}>
+      {curveName(s.X(11.2) + 10, s.Y(7.6), 'D', COL.red, prog(d, 0.85, 1))}{curveName(s.X(7.0) + 16, s.Y(2) - 4, 'MR', COL.indigo, prog(mr, 0.85, 1))}{curveName(s.X(10.4) + 10, s.Y(cMC(10.4)) - 4, 'MC', COL.blue, prog(mc, 0.85, 1))}{curveName(s.X(10.8) + 10, s.Y(cATC(10.8)) + 2, 'ATC', COL.body, prog(at, 0.85, 1))}
+      {tx(PL - 16, s.Y(P), subSym('P', 'm'), { align: 'right', o: p0 })}{tx(s.X(MQ), PB + 30, subSym('Q', 'm'), { o: q0 })}{tx(PL - 16, s.Y(14), subSym('P', 'c'), { align: 'right', o: cp, color: COL.green })}{tx(s.X(8), PB + 30, subSym('Q', 'c'), { o: cp, color: COL.green })}
+      {tx(s.X(1.9), (s.Y(P) + s.Y(cATC(MQ))) / 2, 'Profit', { o: pr * (1 - 0.4 * cp), color: DKG, size: 26 })}{tx(s.X(6.4), s.Y(23.6), 'Deadweight loss', { o: dw, color: COL.amber, size: 24, align: 'left' })}
+      <svg width="1400" height="1000" style={{ position: 'absolute', inset: 0 }}><line x1={s.X(7.3)} y1={s.Y(22.6)} x2={s.X(6.9)} y2={s.Y(12.6)} stroke={COL.amber} strokeWidth={2.5} opacity={dw} /></svg>
+    </Stage>
+  );
+}
+
+// ── REGULATING A NATURAL MONOPOLY ────────────────────────────────────────────
+// D: P = 30 - 2Q, MC = 6, ATC = 6 + 40/Q. Unregulated (6, 18); fair return (10, 10); P = MC (12, 6).
+function SceneNatural() {
+  const t = useTime(), s = mainScale(14.6, 32), A = (q) => 6 + 40 / q, d = inn(t, 0, 1), c = inn(t, 1), mr = inn(t, 2), a = show(t, 2, 1.8), b = show(t, 3), loss = show(t, 4), f = show(t, 5);
+  const P = [[6, 18, a, COL.indigo], [12, 6, b, COL.blue], [10, 10, f, COL.green]];
+  return (
+    <Stage title="Regulating a Natural Monopoly" xt="Quantity" yt="Price and cost" svg={
+      <g>
+        {rectOn(s, 0, 6, 12, A(12), COL.amber, 0.28 * loss * (1 - 0.8 * f))}
+        {ln(s, [0.3, 29.4], [14.4, 1.2], COL.red, d)}<Trace s={s} f={A} x0={1.65} x1={14.4} color={COL.body} p={c} />{ln(s, [0, 6], [14.4, 6], COL.blue, c)}{ln(s, [0.3, 28.8], [7.5, 0], COL.indigo, mr, { o: 0.75 })}
+        {P.map(([x, y, o, k], i) => <g key={i}>{gd(s, x, y, o, k)}{pip(s.X(x), s.Y(y), o, k)}</g>)}
+      </g>}
+      captions={caps(38, [
+        ['A water utility', COL.body, 'Some markets are cheapest to serve with one firm. Think of water pipes under a city.'],
+        ['Falling average cost', COL.body, 'The pipes cost a lot, but each extra gallon is cheap. So ATC keeps falling as output grows.'],
+        ['No regulation', COL.indigo, 'Left alone, the firm produces where MR = MC and charges a high price, P₁.'],
+        ['Price at marginal cost', COL.blue, 'Regulators could set the price equal to marginal cost, at P₂. That is the efficient quantity.'],
+        ['The problem', COL.amber, 'But P₂ is below average total cost, so the firm would lose money on every unit.'],
+        ['Fair-return price', COL.green, 'Setting the price equal to ATC, at P₃, lets the firm break even, with somewhat less output.'],
+        ['The dilemma', COL.ink, 'Regulators must choose between the efficient quantity and a price the firm can survive on.'],
+      ])}>
+      {curveName(s.X(14.4) + 8, s.Y(1.2) - 16, 'D', COL.red, prog(d, 0.85, 1))}{curveName(s.X(14.4) + 8, s.Y(A(14.4)) - 12, 'ATC', COL.body, prog(c, 0.85, 1))}{curveName(s.X(14.4) + 8, s.Y(6) + 6, 'MC', COL.blue, prog(c, 0.85, 1))}{curveName(s.X(7.0) + 14, s.Y(2) - 2, 'MR', COL.indigo, prog(mr, 0.85, 1))}
+      {['P₁', 'P₂', 'P₃'].map((l, i) => <React.Fragment key={i}>{tx(PL - 16, s.Y(P[i][1]), l, { align: 'right', o: P[i][2], color: P[i][3] })}{tx(s.X(P[i][0]), PB + 30, ['Q₁', 'Q₂', 'Q₃'][i], { o: P[i][2], color: P[i][3] })}</React.Fragment>)}
+      {tx(s.X(3.2), s.Y(7.7), 'Loss', { o: loss * (1 - f), color: COL.amber, size: 25 })}
+    </Stage>
+  );
+}
+
+// ── MONOPOLISTIC COMPETITION ─────────────────────────────────────────────────
+// Long-run demand is tangent to ATC at Q = 6, where MR = MC holds automatically.
+function SceneMonoComp() {
+  const t = useTime(), s = mainScale(10.8, 31), k = FCOST / 36, bL = cATC(6) + k * 6, en = io(t, bt(3), bt(3) + 3.8), b = lerp(29.4, bL, en);
+  const q = (4.8 - 2 * k + Math.sqrt((4.8 - 2 * k) ** 2 + 2.4 * (b - 14))) / 1.2, P = b - k * q, d = inn(t, 0, 1), c = inn(t, 1), o = show(t, 1, 1.4), pr = show(t, 2), ex = show(t, 5);
+  const dl = (z) => [[0.2, z - k * 0.2], [10.5, z - k * 10.5]], ml = (z) => [[0.2, z - 2 * k * 0.2], [Math.min(10.5, z / (2 * k)), Math.max(0, z - 2 * k * 10.5)]], D0 = dl(29.4), D1 = dl(b), M1 = ml(b);
+  return (
+    <Stage title="Monopolistic Competition in the Long Run" xt="Quantity" yt="Price and cost" svg={
+      <g>
+        {rectOn(s, 0, Math.min(P, cATC(q)), q, P, COL.green, 0.24 * pr)}
+        {en > 0 && ln(s, D0[0], D0[1], COL.red, 1, { o: 0.4, dash: '2 12' })}{ln(s, D1[0], D1[1], COL.red, d)}{ln(s, M1[0], M1[1], COL.indigo, d, { w: 4 })}
+        <Trace s={s} f={cMC} x0={0.4} x1={10.3} color={COL.blue} p={c} /><Trace s={s} f={cATC} x0={2.45} x1={10.3} color={COL.body} p={c} />
+        {gd(s, q, P, o)}{pip(s.X(q), s.Y(cMC(q)), o, COL.indigo)}{gd(s, 8, 14, ex, COL.amber, 'v')}{pip(s.X(8), s.Y(14), ex, COL.amber)}{dot(s.X(q), s.Y(P), o)}
+        <g opacity={ex}>{hArrow(PB - 20, s.X(6) + 4, s.X(8) - 4, COL.amber)}</g>
+      </g>}
+      captions={caps(39, [
+        ['A coffee shop', COL.body, 'Its coffee is a little different from its rivals’, so its demand curve slopes down.'],
+        ['The short run', COL.blue, 'It produces where MR = MC, then charges the price on the demand curve.'],
+        ['Profit', COL.green, 'Here price is above ATC, so the shop earns an economic profit.'],
+        ['Entry', COL.red, 'New shops open nearby and take some of its customers, so its demand shifts left.'],
+        ['The long run', COL.ink, 'Entry stops when demand just touches the ATC curve. Economic profit is zero.'],
+        ['Excess capacity', COL.amber, 'The shop makes less than the quantity that would minimize ATC. Think of empty tables.'],
+        ['The trade-off', COL.slate, 'Price is also above marginal cost. That inefficiency is what we pay for variety.'],
+      ])}>
+      {curveName(s.X(10.5) + 10, s.Y(D1[1][1]), en > 0 ? 'D₁' : 'D', COL.red, prog(d, 0.85, 1))}{en > 0.6 && curveName(s.X(10.5) + 10, s.Y(D0[1][1]) - 14, 'D₀', COL.red, 0.5)}
+      {curveName(s.X(3) - 8, s.Y(b - 6 * k) + 22, 'MR', COL.indigo, prog(d, 0.85, 1), 'right')}{curveName(s.X(10.3) + 10, s.Y(cMC(10.3)) - 2, 'MC', COL.blue, prog(c, 0.85, 1))}{curveName(s.X(2.6) + 14, s.Y(cATC(2.6)) - 4, 'ATC', COL.body, prog(c, 0.85, 1))}
+      {tx(PL - 16, s.Y(P), 'P', { align: 'right', o })}{tx(s.X(q), PB + 30, 'Q', { o })}{tx(s.X(8), PB + 30, 'Lowest ATC', { size: 21, o: ex, color: COL.amber })}
+      {tx(s.X(3.6), (s.Y(P) + s.Y(cATC(q))) / 2, 'Profit', { o: pr * (1 - prog(en, 0.2, 0.5)), color: DKG, size: 26 })}
+    </Stage>
+  );
+}
+
+// ── PRISONER'S DILEMMA ───────────────────────────────────────────────────────
+function ScenePrisoner() {
+  const t = useTime(), X = [470, 830], Y = [250, 480], W = 340, H = 210, o = show(t, 0, 0.4), v = show(t, 1);
+  const cell = [[[10, 10], [4, 14]], [[14, 4], [6, 6]]];      // [row A][col B] = [A, B] profits in $ thousands
+  const hi = (r, c, col, a, b) => <rect x={X[c]} y={Y[r]} width={W} height={H} fill={col} opacity={0.2 * show(t, a, 0, b)} />;
+  const ring = (r, c, side, col, a, d, b) => <circle cx={X[c] + (side ? 250 : 90)} cy={Y[r] + 105} r={50} fill="none" stroke={col} strokeWidth={5} opacity={show(t, a, d, b)} />;
+  return (
+    <Stage title="The Prisoner’s Dilemma" svg={
+      <g>
+        {hi(0, 0, COL.green, 2, bt(3))}{hi(0, 0, COL.green, 6)}{hi(1, 1, COL.amber, 5)}
+        <g opacity={o} fill="none" stroke={COL.axis} strokeWidth={3}>{[0, 1].map((r) => [0, 1].map((c) => <rect key={r + '' + c} x={X[c]} y={Y[r]} width={W} height={H} rx={4} />))}</g>
+        {ring(1, 0, 0, COL.blue, 3, 0.4)}{ring(1, 1, 0, COL.blue, 3, 2)}{ring(0, 1, 1, COL.red, 4, 0.4)}{ring(1, 1, 1, COL.red, 4, 2)}
+      </g>}
+      captions={caps(40, [
+        ['Two rivals', COL.body, 'Two gas stations face each other across a street. Each can set a high price or a low price.'],
+        ['The payoffs', COL.slate, 'Each box shows profits in thousands of dollars: Station A on the left, Station B on the right.'],
+        ['Best together', COL.green, 'If both keep prices high, each earns 10. Together, that is the best they can do.'],
+        ['Station A’s choice', COL.blue, 'Whatever B does, A earns more with a low price: 14 beats 10, and 6 beats 4.'],
+        ['Station B’s choice', COL.red, 'B faces the same payoffs, so it also does better with a low price either way.'],
+        ['The outcome', COL.amber, 'Both choose low and earn 6. Neither can do better by changing alone. This is a Nash equilibrium.'],
+        ['The dilemma', COL.ink, 'Each made its best choice, yet both would be better off at 10. That is why agreements fall apart.'],
+      ])}>
+      {tx(820, 138, 'Station B', { size: 30, color: COL.red, o })}{tx(X[0] + W / 2, 212, 'High price', { size: 25, color: COL.red, o })}{tx(X[1] + W / 2, 212, 'Low price', { size: 25, color: COL.red, o })}
+      {tx(215, 465, 'Station A', { size: 30, color: COL.blue, o })}{tx(446, Y[0] + 105, 'High price', { size: 25, color: COL.blue, align: 'right', o })}{tx(446, Y[1] + 105, 'Low price', { size: 25, color: COL.blue, align: 'right', o })}
+      {[0, 1].map((r) => [0, 1].map((c) => <React.Fragment key={r + '' + c}>{tx(X[c] + 90, Y[r] + 105, String(cell[r][c][0]), { size: 46, color: COL.blue, o: v })}{tx(X[c] + 250, Y[r] + 105, String(cell[r][c][1]), { size: 46, color: COL.red, o: v })}</React.Fragment>))}
+      {tx(X[1] + W / 2, Y[1] + H + 34, 'Nash equilibrium', { size: 25, color: COL.amber, o: show(t, 5, 0.8) })}
+    </Stage>
+  );
+}
+
+// ── KINKED DEMAND ────────────────────────────────────────────────────────────
+function SceneKinked() {
+  const t = useTime(), s = mainScale(1, 1), U = (x) => 0.725 - 0.35 * x, Lw = (x) => 1.05 - x, e = show(t, 0, 1), up = inn(t, 1), dn = inn(t, 2), k = show(t, 3), mr = inn(t, 4), mc = inn(t, 5), mv = io(t, bt(6), bt(6) + 2.4);
+  const m = (z) => (x) => z + 0.25 * (x - 0.5) + 0.9 * (x - 0.5) ** 2, z = 0.13 + 0.18 * mv;
+  return (
+    <Stage title="The Kinked Demand Curve" xt="Quantity" yt="Price" svg={
+      <g>
+        <g opacity={1 - 0.25 * k}>{ln(s, [0.03, U(0.03)], [0.5, 0.55], COL.red, up)}{ln(s, [0.5, 0.55], [0.97, Lw(0.97)], COL.red, dn)}</g>
+        {ln(s, [0.5, 0.55], [0.95, U(0.95)], COL.faint, k, { dash: '4 11', w: 4 })}{ln(s, [0.5, 0.55], [0.14, Lw(0.14)], COL.faint, k, { dash: '4 11', w: 4 })}
+        {ln(s, [0.03, 0.725 - 0.021], [0.5, 0.375], COL.indigo, mr)}{ln(s, [0.5, 0.375], [0.5, 0.05], COL.indigo, prog(mr, 0.5, 1), { dash: '8 8', w: 4 })}{ln(s, [0.5, 0.05], [0.525, 0], COL.indigo, prog(mr, 0.8, 1))}
+        {mc > 0 && mv > 0 && <g opacity={0.4}><Trace s={s} f={m(0.13)} x0={0.12} x1={0.92} color={COL.blue} /></g>}<Trace s={s} f={m(z)} x0={0.12} x1={0.92} color={COL.blue} p={mc} />
+        {gd(s, 0.5, 0.55, e)}{dot(s.X(0.5), s.Y(0.55), e)}
+      </g>}
+      captions={caps(41, [
+        ['An oligopoly', COL.body, 'One of a few large firms is charging P*. Should it change its price?'],
+        ['Raise the price?', COL.red, 'Rivals keep their prices where they are, and customers leave. Above P*, demand is elastic.'],
+        ['Cut the price?', COL.red, 'Rivals match the cut, so the firm gains few customers. Below P*, demand is much less elastic.'],
+        ['The kink', COL.ink, 'Together, these reactions put a kink in the demand curve at the current price.'],
+        ['A gap in MR', COL.indigo, 'Because of the kink, marginal revenue drops straight down at Q*.'],
+        ['Marginal cost', COL.blue, 'The MC curve passes through that gap, so Q* is still the most profitable quantity.'],
+        ['Costs change', COL.blue, 'Even when costs rise, MC can stay within the gap. The price stays at P*.'],
+      ])}>
+      {curveName(s.X(0.97) + 12, s.Y(0.08) - 6, 'D', COL.red, prog(dn, 0.85, 1))}{curveName(s.X(0.5) + 14, s.Y(0.09), 'MR', COL.indigo, prog(mr, 0.85, 1))}{curveName(s.X(0.92) + 12, s.Y(m(z)(0.92)), 'MC', COL.blue, prog(mc, 0.85, 1))}
+      {tx(PL - 16, s.Y(0.55), 'P*', { align: 'right', o: e })}{tx(s.X(0.5), PB + 30, 'Q*', { o: e })}
+      {tx(s.X(0.155), s.Y(0.755), 'Rivals ignore', { size: 23, o: show(t, 1, 0.8), color: COL.red })}{tx(s.X(0.665), s.Y(0.26), 'Rivals match', { size: 23, o: show(t, 2, 0.8), color: COL.red, align: 'right' })}
+    </Stage>
+  );
+}
+
+// ── HIRING RULE ──────────────────────────────────────────────────────────────
+function SceneHiring() {
+  const t = useTime(), s = mainScale(7.8, 48), R = [42, 36, 30, 24, 18, 12, 6], w = inn(t, 3), mv = io(t, bt(6), bt(6) + 2), W = 18 + 6 * mv, on = t >= bt(4), c = inn(t, 5), n = mv > 0.5 ? 4 : 5;
+  return (
+    <Stage title="How Many Workers to Hire" xt="Workers" yt="Dollars per hour" svg={
+      <g>
+        {R.map((v, i) => { const p = io(t, bt(1) + i * 0.4, bt(1) + 0.9 + i * 0.4), y = on && v >= W - 0.01; return <rect key={i} x={s.X(i + 0.6)} y={s.Y(v * p)} width={s.X(0.8) - s.X(0)} height={PB - s.Y(v * p)} rx={5} fill={y ? COL.green : COL.faint} opacity={y ? 0.4 : 0.28} />; })}
+        {ln(s, [0, W], [7.6, W], COL.red, w, { cap: 'butt' })}{ln(s, [0.7, 43.8], [7.3, 4.2], COL.blue, c)}
+        {mv > 0 && ln(s, [0, 18], [7.6, 18], COL.red, 1, { o: 0.35, dash: '2 12' })}
+        {pip(s.X(48 / 6 - W / 6), s.Y(W), prog(c, 0.9, 1))}
+      </g>}
+      captions={caps(44, [
+        ['A bike shop', COL.body, 'A shop assembles bikes and sells them for a fixed price. How many workers should it hire?'],
+        ['Marginal revenue product', COL.slate, 'Each bar shows the revenue one more worker brings in per hour: that worker’s MRP.'],
+        ['Why it falls', COL.slate, 'With the same tools to share, each new worker adds less output, so MRP declines.'],
+        ['The wage', COL.red, 'The going wage is $18 an hour. That is the cost of one more worker, or MRC.'],
+        ['The hiring rule', COL.green, 'Hire as long as MRP covers the wage. The fifth worker brings in exactly $18, so stop there.'],
+        ['The demand for labor', COL.blue, 'The MRP curve shows how many workers the shop wants at each wage. It is the labor demand curve.'],
+        ['If the wage rises', COL.red, 'At $24, the fifth worker no longer pays off. The shop hires four.'],
+        ['The takeaway', COL.ink, 'Hiring follows the same logic as output: keep going until MRP = MRC.'],
+      ])}>
+      {R.map((v, i) => <React.Fragment key={i}>{tx(s.X(i + 1), PB + 30, String(i + 1), { o: prog(t, bt(1) + i * 0.4, bt(1) + 0.5 + i * 0.4), color: on && i + 1 === n ? DKG : COL.slate })}{tx(s.X(i + 1), s.Y(v) + 42, '$' + v, { size: 23, o: prog(t, bt(1) + 0.7 + i * 0.4, bt(1) + 1.1 + i * 0.4) })}</React.Fragment>)}
+      {curveName(s.X(7.6) + 10, s.Y(W), 'Wage', COL.red, prog(w, 0.85, 1))}{tx(PL - 16, s.Y(W), '$' + (mv > 0.5 ? 24 : 18), { align: 'right', o: w, color: COL.red })}
+      {curveName(s.X(1.2) + 16, s.Y(41) - 22, 'MRP = labor demand', COL.blue, prog(c, 0.8, 1))}
+    </Stage>
+  );
+}
+
+// ── MONOPSONY ────────────────────────────────────────────────────────────────
+// S: w = 4 + 2L, MRC = 4 + 4L, MRP = 34 - 2L. Competitive (7.5, 19); monopsony L = 5, w = 14.
+function SceneMonopsony() {
+  const t = useTime(), s = mainScale(12, 38), d = inn(t, 0, 1), e = show(t, 1), c = inn(t, 2), q = show(t, 3), w = show(t, 4), g = show(t, 5);
+  return (
+    <Stage title="Monopsony in the Labor Market" xt="Workers hired" yt="Wage" svg={
+      <g>
+        {ln(s, [0.2, 4.4], [11.6, 27.2], COL.blue, d)}{ln(s, [0.2, 33.6], [11.6, 10.8], COL.red, d)}{ln(s, [0.2, 4.8], [8.1, 36.4], COL.indigo, c)}
+        {gd(s, 7.5, 19, e * (q > 0 ? 0.6 : 1), COL.green)}{pip(s.X(7.5), s.Y(19), e, COL.green)}
+        {gd(s, 5, 24, q, COL.slate, 'v')}{pip(s.X(5), s.Y(24), q, COL.indigo)}{gd(s, 5, 14, w)}{dot(s.X(5), s.Y(14), w)}
+        <g opacity={g}>{hArrow(PB - 20, s.X(7.5) - 4, s.X(5) + 5, COL.amber)}{vArrow(PL + 24, s.Y(19), s.Y(14) - 4, COL.amber)}</g>
+      </g>}
+      captions={caps(41, [
+        ['A labor market', COL.body, 'Labor demand is the MRP of workers. Labor supply shows the wage it takes to attract them.'],
+        ['With competition', COL.green, 'With many employers, the wage is Wc and Lc workers are hired.'],
+        ['A single employer', COL.indigo, 'Now suppose one company does all the hiring in town. To add a worker, it must raise pay for all.'],
+        ['How many to hire', COL.indigo, 'So its MRC is above the wage. It hires only up to where MRP = MRC, at Lₘ.'],
+        ['What wage to pay', COL.blue, 'Then it pays the lowest wage that attracts that many workers, read from the supply curve: Wₘ.'],
+        ['The result', COL.amber, 'Compared with competition, fewer people are hired, and they are paid less.'],
+        ['The mirror image', COL.ink, 'A monopoly sells less at a higher price. A monopsony buys less at a lower one.'],
+      ])}>
+      {curveName(s.X(11.6) + 10, s.Y(27.2), 'S', COL.blue, prog(d, 0.85, 1))}{curveName(s.X(11.6) + 10, s.Y(10.8), 'MRP', COL.red, prog(d, 0.85, 1))}{curveName(s.X(8.1) + 12, s.Y(36.4), 'MRC', COL.indigo, prog(c, 0.85, 1))}
+      {tx(PL - 16, s.Y(19), subSym('W', 'c'), { align: 'right', o: e, color: COL.green })}{tx(s.X(7.5), PB + 30, subSym('L', 'c'), { o: e, color: COL.green })}{tx(PL - 16, s.Y(14), subSym('W', 'm'), { align: 'right', o: w })}{tx(s.X(5), PB + 30, subSym('L', 'm'), { o: q })}
+    </Stage>
+  );
+}
+
+// ── LORENZ CURVE ─────────────────────────────────────────────────────────────
+// Example shares by fifth: 4, 8, 15, 23, 50 (Gini 0.43); second case 8, 12, 16, 22, 42 (Gini 0.31).
+function SceneLorenz() {
+  const t = useTime(), s = scaleFor(PL, PT, PH, PH, 100, 100), Q = [0, 20, 40, 60, 80, 100], A = [0, 4, 12, 27, 50, 100], B = [0, 8, 20, 36, 58, 100];
+  const mv = io(t, bt(6), bt(6) + 2.4), C = A.map((v, i) => lerp(v, B[i], mv)), eq = inn(t, 1), l = inn(t, 3), ar = show(t, 4), gi = show(t, 5);
+  const area = C.slice(1).reduce((v, y, i) => v + 0.2 * (y + C[i]) / 200, 0), gini = 1 - 2 * area, path = (z) => 'M' + z.map((v, i) => `${s.X(Q[i])} ${s.Y(v)}`).join('L');
+  return (
+    <Stage title="The Lorenz Curve and the Gini Ratio" xt="Share of households (%)" yt="Share of income (%)" svg={
+      <g>
+        {poly(s, Q.map((q, i) => [q, C[i]]), COL.amber, 0.28 * ar)}{poly(s, Q.map((q, i) => [q, C[i]]).concat([[100, 0]]), COL.blue, 0.1 * ar)}
+        {ln(s, [0, 0], [100, 100], COL.body, eq, { w: 4 })}{mv > 0 && <path d={path(A)} fill="none" stroke={COL.red} strokeWidth={4} strokeDasharray="2 12" strokeLinecap="round" opacity={0.45} />}
+        <path d={path(C)} fill="none" stroke={COL.red} strokeWidth={5} strokeLinejoin="round" pathLength={1} strokeDasharray={1} strokeDashoffset={1 - l} opacity={clamp(l * 8, 0, 1)} />
+        {Q.slice(1, 5).map((q, i) => <g key={i}>{pip(s.X(q), s.Y(C[i + 1]), prog(l, 0.15 + 0.2 * i, 0.3 + 0.2 * i), COL.red)}</g>)}
+        {gd(s, 40, 12, show(t, 3, 1.8, bt(4)), COL.red)}
+      </g>}
+      captions={caps(43, [
+        ['Lining everyone up', COL.body, 'Rank households from lowest income to highest, then add up their share of all income.'],
+        ['Perfect equality', COL.body, 'If everyone had the same income, 40% of households would have 40% of income: a straight line.'],
+        ['An example', COL.slate, 'In this made-up economy, the bottom fifth of households gets 4% of income, and the top fifth gets 50%.'],
+        ['The Lorenz curve', COL.red, 'Plotting the running totals gives the Lorenz curve. Here, the bottom 40% get just 12%.'],
+        ['The gap', COL.amber, 'The more the curve bows away from the straight line, the more unequal incomes are.'],
+        ['The Gini ratio', COL.amber, 'The Gini ratio is area A divided by A plus B. Zero is perfect equality, and 1 is perfect inequality.'],
+        ['A change', COL.blue, 'If income becomes more equal, the curve moves toward the line and the Gini ratio falls.'],
+        ['Keep in mind', COL.ink, 'The Gini ratio measures how income is shared. It does not say how much there is, or what is fair.'],
+      ])}>
+      {[20, 40, 60, 80, 100].map((v) => <React.Fragment key={v}>{tx(s.X(v), PB + 30, String(v), { size: 23, o: show(t, 0, 1) })}{tx(PL - 14, s.Y(v), String(v), { size: 23, align: 'right', o: show(t, 0, 1) })}</React.Fragment>)}
+      {tx(s.X(46), s.Y(62), 'Perfect equality', { size: 24, align: 'right', color: COL.body, o: prog(eq, 0.8, 1) })}{tx(s.X(56), s.Y(41), 'A', { size: 32, color: COL.amber, o: ar })}{tx(s.X(82), s.Y(22), 'B', { size: 32, color: COL.blue, o: ar })}
+      {tx(1010, s.Y(66), 'Gini ratio', { size: 26, color: COL.body, o: gi })}{tx(1010, s.Y(54), gini.toFixed(2), { size: 56, color: COL.amber, o: gi })}{tx(1010, s.Y(42), 'A ÷ (A + B)', { size: 26, color: COL.body, o: gi })}
+    </Stage>
+  );
+}
+
 const SCENES = {
   demandShift: { duration: 30, key: 'econ-demand-shift', Comp: SceneDemandShift },
   demandRegimes: { duration: 31, key: 'econ-demand-regimes', Comp: SceneDemandRegimes },
@@ -2013,6 +2687,27 @@ const SCENES = {
   consumption: { duration: 42, key: 'econ-consumption', Comp: SceneConsumption, calm: true },
   investment: { duration: 38, key: 'econ-investment', Comp: SceneInvestment, calm: true },
   multiplier: { duration: 43, key: 'econ-multiplier', Comp: SceneMultiplier, calm: true },
+  circularFlow: { duration: 41, key: 'econ-circular-flow', Comp: SceneCircular, calm: true },
+  surplus: { duration: 43, key: 'econ-surplus', Comp: SceneSurplus, calm: true },
+  negExternality: { duration: 43, key: 'econ-neg-externality', Comp: SceneNegExt, calm: true },
+  posExternality: { duration: 43, key: 'econ-pos-externality', Comp: ScenePosExt, calm: true },
+  elasticRevenue: { duration: 43, key: 'econ-elastic-revenue', Comp: SceneElasticRevenue, calm: true },
+  supplyTime: { duration: 38, key: 'econ-supply-time', Comp: SceneSupplyTime, calm: true },
+  marginalUtility: { duration: 38, key: 'econ-marginal-utility', Comp: SceneUtility, calm: true },
+  utilityRule: { duration: 46, key: 'econ-utility-rule', Comp: SceneUtilityRule, calm: true },
+  diminishingReturns: { duration: 38, key: 'econ-diminishing-returns', Comp: SceneReturns, calm: true },
+  costCurves: { duration: 44, key: 'econ-cost-curves', Comp: SceneCosts, calm: true },
+  economiesScale: { duration: 39, key: 'econ-economies-scale', Comp: SceneScale, calm: true },
+  competitiveFirm: { duration: 42, key: 'econ-competitive-firm', Comp: SceneCompFirm, calm: true },
+  competitionLongRun: { duration: 39, key: 'econ-competition-long-run', Comp: SceneCompLong, calm: true },
+  monopoly: { duration: 43, key: 'econ-monopoly', Comp: SceneMonopoly, calm: true },
+  naturalMonopoly: { duration: 38, key: 'econ-natural-monopoly', Comp: SceneNatural, calm: true },
+  monopolisticCompetition: { duration: 39, key: 'econ-monopolistic-competition', Comp: SceneMonoComp, calm: true },
+  prisonersDilemma: { duration: 40, key: 'econ-prisoners-dilemma', Comp: ScenePrisoner, calm: true },
+  kinkedDemand: { duration: 41, key: 'econ-kinked-demand', Comp: SceneKinked, calm: true },
+  hiringRule: { duration: 44, key: 'econ-hiring-rule', Comp: SceneHiring, calm: true },
+  monopsony: { duration: 41, key: 'econ-monopsony', Comp: SceneMonopsony, calm: true },
+  lorenz: { duration: 43, key: 'econ-lorenz', Comp: SceneLorenz, calm: true },
 };
 
 function EconScene(props) {
